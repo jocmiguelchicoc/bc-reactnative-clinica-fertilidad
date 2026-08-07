@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "FertiVida - Gestión de Pacientes y Ciclos",
+    "slug": "bc-reactnative-clinica-fertilidad-semana02",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0d1117"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.jocmiguelchicoc.clinicafertilidad.week02"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0d1117"
+      },
+      "package": "com.jocmiguelchicoc.clinicafertilidad.week02"
+    }
+  }
+}
