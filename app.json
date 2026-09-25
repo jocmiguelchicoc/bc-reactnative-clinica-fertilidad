@@ -1,9 +1,10 @@
 {
   "expo": {
-    "name": "FertiVida - Persistencia Local",
-    "slug": "bc-reactnative-clinica-fertilidad-semana07",
+    "name": "FertiVida Colombia - Autenticación Clínica",
+    "slug": "bc-reactnative-clinica-fertilidad-semana08",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "fertivida-auth",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -12,14 +13,16 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.jocmiguelchicoc.clinicafertilidad.week07"
+      "bundleIdentifier": "com.fertivida.auth08"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0b1329"
       },
-      "package": "com.jocmiguelchicoc.clinicafertilidad.week07"
+      "package": "com.fertivida.auth08"
     },
-    "newArchEnabled": true
+    "web": {
+      "bundler": "metro"
+    }
   }
 }

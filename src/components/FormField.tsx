@@ -1,96 +1,55 @@
-// src/components/FormField.tsx
-// Componente reutilizable: encapsula Controller + TextInput + error.
-// Reutilizado de semana 06 para FertiVida Colombia.
-
 import React from 'react';
 import {
-  Controller,
-  type Control,
-  type FieldPath,
-  type FieldValues,
-} from 'react-hook-form';
-import {
-  StyleSheet,
+  View,
   Text,
   TextInput,
+  StyleSheet,
   type TextInputProps,
-  View,
 } from 'react-native';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
+import { theme } from '../theme';
 
-export interface FormFieldProps<T extends FieldValues> extends Omit<TextInputProps, 'value' | 'defaultValue'> {
-  control: Control<T, any>;
-  name: FieldPath<T>;
+interface FormFieldProps extends TextInputProps {
   label: string;
-  errorMessage?: string;
-  helperText?: string;
+  error?: string;
 }
 
-export function FormField<T extends FieldValues>({
-  control,
-  name,
-  label,
-  errorMessage,
-  helperText,
-  style,
-  ...inputProps
-}: FormFieldProps<T>): React.JSX.Element {
+export function FormField({ label, error, ...inputProps }: FormFieldProps): React.JSX.Element {
   return (
-    <View style={styles.field}>
-      <View style={styles.labelRow}>
-        <Text style={styles.label}>{label}</Text>
-        {helperText && !errorMessage ? (
-          <Text style={styles.helper}>{helperText}</Text>
-        ) : null}
-      </View>
-      <Controller
-        control={control}
-        name={name}
-        render={({ field: { onChange, onBlur, value } }) => (
-          <TextInput
-            style={[
-              styles.input,
-              inputProps.multiline && styles.multilineInput,
-              errorMessage ? styles.inputError : null,
-              style,
-            ]}
-            value={value !== undefined && value !== null ? String(value) : ''}
-            onChangeText={onChange}
-            onBlur={onBlur}
-            placeholderTextColor={COLORS.textMuted}
-            {...inputProps}
-          />
-        )}
+    <View style={styles.container}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        style={[styles.input, error ? styles.inputError : null]}
+        placeholderTextColor={theme.colors.textMuted}
+        {...inputProps}
       />
-      {/* minHeight: 16 evita saltos de layout al aparecer/desaparecer el error */}
-      {errorMessage ? (
-        <Text style={styles.error} numberOfLines={2}>⚠️ {errorMessage}</Text>
-      ) : (
-        <View style={styles.errorSpacer} />
-      )}
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  field: { gap: SPACING.xs, marginBottom: SPACING.xs },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  label: { ...TYPOGRAPHY.label, color: COLORS.textSecondary },
-  helper: { ...TYPOGRAPHY.caption, fontSize: 11 },
+  container: {
+    gap: 6,
+  },
+  label: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
   input: {
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.sm + 4,
-    color: COLORS.text,
-    backgroundColor: COLORS.surface,
-    fontSize: 15,
+    borderColor: theme.colors.border,
+    padding: 12,
+    color: theme.colors.text,
+    fontSize: theme.fontSize.md,
   },
-  multilineInput: {
-    minHeight: 88,
-    textAlignVertical: 'top',
+  inputError: {
+    borderColor: theme.colors.danger,
   },
-  inputError: { borderColor: COLORS.danger, backgroundColor: 'rgba(239, 68, 68, 0.05)' },
-  error: { fontSize: 12, color: COLORS.danger, minHeight: 16, marginTop: 2 },
-  errorSpacer: { height: 8 },
+  errorText: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.danger,
+  },
 });
