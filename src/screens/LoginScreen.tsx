@@ -39,7 +39,7 @@ export function LoginScreen({ navigation }: LoginScreenProps): React.JSX.Element
       await login(values);
       // RootNavigator conmuta automáticamente a AppNavigator al cambiar isAuthenticated a true
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Credenciales inválidas';
+      const message = err instanceof Error ? err.message : 'Credenciales incorrectas';
       Alert.alert('Acceso Denegado', message);
     }
   };
@@ -61,7 +61,7 @@ export function LoginScreen({ navigation }: LoginScreenProps): React.JSX.Element
         </View>
         <Text style={styles.title}>Portal Médico y Clínico</Text>
         <Text style={styles.subtitle}>
-          Ingresa tus credenciales profesionales para acceder al sistema de gestión de fertilidad asistida.
+          Monitoreo animado del ciclo de fertilidad asistida y avance de pacientes.
         </Text>
       </View>
 
@@ -118,14 +118,14 @@ export function LoginScreen({ navigation }: LoginScreenProps): React.JSX.Element
               <Text style={styles.buttonText}>Autenticando...</Text>
             </View>
           ) : (
-            <Text style={styles.buttonText}>Acceder al Sistema</Text>
+            <Text style={styles.buttonText}>Iniciar Sesión</Text>
           )}
         </Pressable>
       </View>
 
-      {/* Acceso Rápido para Pruebas del Evaluador */}
+      {/* Chips de acceso rápido */}
       <View style={styles.quickAccess}>
-        <Text style={styles.quickTitle}>Credenciales de Prueba Disponibles:</Text>
+        <Text style={styles.quickTitle}>Credenciales de Prueba:</Text>
         <View style={styles.quickButtons}>
           <Pressable
             style={styles.quickChip}
@@ -147,8 +147,8 @@ export function LoginScreen({ navigation }: LoginScreenProps): React.JSX.Element
         onPress={() => navigation.navigate('Register')}
       >
         <Text style={styles.linkText}>
-          ¿No tienes cuenta de especialista?{' '}
-          <Text style={styles.linkHighlight}>Registrarse aquí</Text>
+          ¿No tienes cuenta?{' '}
+          <Text style={styles.linkHighlight}>Crear cuenta</Text>
         </Text>
       </Pressable>
     </ScrollView>
@@ -170,16 +170,16 @@ const styles = StyleSheet.create({
   },
   badge: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    backgroundColor: 'rgba(219, 39, 119, 0.18)',
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: 4,
     borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: theme.colors.primary,
+    borderColor: theme.colors.accent,
   },
   badgeText: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.primary,
+    color: theme.colors.accentSoft,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   button: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.accent,
     borderRadius: theme.radius.md,
     padding: 14,
     alignItems: 'center',
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   buttonText: {
-    color: theme.colors.background,
+    color: '#fff',
     fontWeight: '700',
     fontSize: theme.fontSize.md,
   },
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   },
   quickChipText: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.primary,
+    color: theme.colors.accentSoft,
     fontWeight: '600',
   },
   linkButton: {
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   linkHighlight: {
-    color: theme.colors.primary,
+    color: theme.colors.accentSoft,
     fontWeight: '600',
   },
 });

@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "FertiVida Colombia - Autenticación Clínica",
-    "slug": "bc-reactnative-clinica-fertilidad-semana08",
+    "name": "FertiVida Colombia - Animaciones Clínicas",
+    "slug": "bc-reactnative-clinica-fertilidad-semana09",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "fertivida-auth",
+    "scheme": "fertivida-anim09",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -13,13 +13,13 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.fertivida.auth08"
+      "bundleIdentifier": "com.fertivida.anim09"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0b1329"
       },
-      "package": "com.fertivida.auth08"
+      "package": "com.fertivida.anim09"
     },
     "web": {
       "bundler": "metro"

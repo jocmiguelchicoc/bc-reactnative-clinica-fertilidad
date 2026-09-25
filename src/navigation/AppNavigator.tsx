@@ -1,12 +1,17 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text } from 'react-native';
-import type { AppStackParamList } from './types';
-import { HomeScreen } from '../screens/HomeScreen';
+import type { AppTabParamList } from './types';
+import { PatientsNavigator } from './PatientsNavigator';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { theme } from '../theme';
 
-const Tab = createBottomTabNavigator<AppStackParamList>();
+const Tab = createBottomTabNavigator<AppTabParamList>();
+
+const ICONS: Record<keyof AppTabParamList, string> = {
+  Patients: '🩺',
+  Profile: '👤',
+};
 
 export function AppNavigator(): React.JSX.Element {
   return (
@@ -15,29 +20,18 @@ export function AppNavigator(): React.JSX.Element {
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.text,
         tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border },
-        tabBarActiveTintColor: theme.colors.brand,
+        tabBarActiveTintColor: theme.colors.accentSoft,
         tabBarInactiveTintColor: theme.colors.textMuted,
-        // Ícono simple con texto — en semanas futuras usaremos react-native-vector-icons
-        tabBarIcon: ({ color }) => {
-          const icons: Record<string, string> = {
-            Home: '🏠',
-            Profile: '👤',
-            Settings: '⚙️',
-          };
-          return <Text style={{ fontSize: 18 }}>{icons[route.name] ?? '•'}</Text>;
-        },
+        tabBarIcon: () => <Text style={{ fontSize: 18 }}>{ICONS[route.name]}</Text>,
       })}
     >
       <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{ title: 'Inicio' }}
+        name="Patients"
+        component={PatientsNavigator}
+        // El stack interno ya tiene su propio header
+        options={{ title: 'Pacientes', headerShown: false }}
       />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{ title: 'Mi Perfil' }}
-      />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Mi Perfil' }} />
     </Tab.Navigator>
   );
 }

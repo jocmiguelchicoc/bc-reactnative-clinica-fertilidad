@@ -19,7 +19,6 @@ import type { RegisterScreenProps } from '../navigation/types';
 export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.Element {
   const register = useAuthStore((state) => state.register);
   const isLoading = useAuthStore((state) => state.isLoading);
-  const authError = useAuthStore((state) => state.error);
 
   const {
     control,
@@ -30,8 +29,6 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
     defaultValues: {
       username: '',
       email: '',
-      specialty: 'Medicina Reproductiva',
-      medicalLicense: 'RM-COL-',
       password: '',
       confirmPassword: '',
     },
@@ -40,16 +37,12 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
   const onSubmit = async (values: RegisterFormValues) => {
     try {
       await register({
-        username: values.username.trim(),
-        email: values.email.trim(),
+        username: values.username,
+        email: values.email,
         password: values.password,
-        specialty: values.specialty?.trim(),
-        medicalLicense: values.medicalLicense?.trim(),
       });
-      // Al registrarse exitosamente con sesión iniciada, RootNavigator conmuta automáticamente
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'No se pudo crear la cuenta médica';
-      Alert.alert('Error de Registro', message);
+    } catch {
+      Alert.alert('Error', 'No se pudo crear la cuenta');
     }
   };
 
@@ -60,20 +53,9 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>FertiVida Colombia</Text>
-        </View>
-        <Text style={styles.title}>Registro de Especialista</Text>
-        <Text style={styles.subtitle}>
-          Crea tu cuenta profesional para integrarte a la red médica de reproducción asistida.
-        </Text>
+        <Text style={styles.title}>Crear Cuenta</Text>
+        <Text style={styles.subtitle}>Completa los datos para registrarte</Text>
       </View>
-
-      {authError ? (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorBannerText}>{authError}</Text>
-        </View>
-      ) : null}
 
       <View style={styles.form}>
         <Controller
@@ -81,11 +63,11 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
           name="username"
           render={({ field: { onChange, onBlur, value } }) => (
             <FormField
-              label="Usuario Institucional *"
+              label="Usuario"
               value={value}
               onChangeText={onChange}
               onBlur={onBlur}
-              placeholder="Ej: dr_ramirez"
+              placeholder="mi_usuario"
               autoCapitalize="none"
               autoCorrect={false}
               error={errors.username?.message}
@@ -98,11 +80,11 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
           name="email"
           render={({ field: { onChange, onBlur, value } }) => (
             <FormField
-              label="Correo Electrónico Corporativo *"
+              label="Correo electrónico"
               value={value}
               onChangeText={onChange}
               onBlur={onBlur}
-              placeholder="especialista@fertivida.com.co"
+              placeholder="correo@ejemplo.com"
               keyboardType="email-address"
               autoCapitalize="none"
               error={errors.email?.message}
@@ -112,44 +94,14 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
 
         <Controller
           control={control}
-          name="specialty"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <FormField
-              label="Especialidad Clínica"
-              value={value}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              placeholder="Ej: Embriología / Andrología"
-              error={errors.specialty?.message}
-            />
-          )}
-        />
-
-        <Controller
-          control={control}
-          name="medicalLicense"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <FormField
-              label="Registro Médico Colegiado"
-              value={value}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              placeholder="Ej: RM-COL-32289"
-              error={errors.medicalLicense?.message}
-            />
-          )}
-        />
-
-        <Controller
-          control={control}
           name="password"
           render={({ field: { onChange, onBlur, value } }) => (
             <FormField
-              label="Contraseña de Seguridad *"
+              label="Contraseña"
               value={value}
               onChangeText={onChange}
               onBlur={onBlur}
-              placeholder="Mínimo 6 caracteres"
+              placeholder="••••••••"
               secureTextEntry
               error={errors.password?.message}
             />
@@ -161,11 +113,11 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
           name="confirmPassword"
           render={({ field: { onChange, onBlur, value } }) => (
             <FormField
-              label="Confirmar Contraseña *"
+              label="Confirmar contraseña"
               value={value}
               onChangeText={onChange}
               onBlur={onBlur}
-              placeholder="Repite la contraseña"
+              placeholder="••••••••"
               secureTextEntry
               error={errors.confirmPassword?.message}
             />
@@ -176,16 +128,11 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
           style={[styles.button, isLoading && styles.buttonDisabled]}
           onPress={handleSubmit(onSubmit)}
           disabled={isLoading}
-          accessibilityRole="button"
-          accessibilityLabel="Crear cuenta en FertiVida"
         >
           {isLoading ? (
-            <View style={styles.loadingRow}>
-              <ActivityIndicator color={theme.colors.background} size="small" />
-              <Text style={styles.buttonText}>Registrando especialista...</Text>
-            </View>
+            <ActivityIndicator color="#fff" size="small" />
           ) : (
-            <Text style={styles.buttonText}>Registrar e Ingresar</Text>
+            <Text style={styles.buttonText}>Crear Cuenta</Text>
           )}
         </Pressable>
       </View>
@@ -195,7 +142,7 @@ export function RegisterScreen({ navigation }: RegisterScreenProps): React.JSX.E
         onPress={() => navigation.navigate('Login')}
       >
         <Text style={styles.linkText}>
-          ¿Ya dispones de credenciales activas?{' '}
+          ¿Ya tienes cuenta?{' '}
           <Text style={styles.linkHighlight}>Iniciar sesión</Text>
         </Text>
       </Pressable>
@@ -211,49 +158,19 @@ const styles = StyleSheet.create({
   content: {
     padding: theme.spacing.md,
     paddingTop: theme.spacing.xl,
-    gap: theme.spacing.lg,
-    paddingBottom: theme.spacing.xxl,
+    gap: theme.spacing.xl,
   },
   header: {
     gap: theme.spacing.xs,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  badgeText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.primary,
-    fontWeight: '700',
-    textTransform: 'uppercase',
   },
   title: {
     fontSize: theme.fontSize.xxl,
     fontWeight: '700',
     color: theme.colors.text,
-    marginTop: 4,
   },
   subtitle: {
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.md,
     color: theme.colors.textSecondary,
-    lineHeight: 20,
-  },
-  errorBanner: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderWidth: 1,
-    borderColor: theme.colors.danger,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.sm,
-  },
-  errorBannerText: {
-    color: theme.colors.danger,
-    fontSize: theme.fontSize.sm,
-    textAlign: 'center',
   },
   form: {
     gap: theme.spacing.md,
@@ -263,33 +180,25 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     padding: 14,
     alignItems: 'center',
-    justifyContent: 'center',
     marginTop: theme.spacing.sm,
-    minHeight: 48,
   },
   buttonDisabled: {
-    opacity: 0.6,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
+    opacity: 0.7,
   },
   buttonText: {
-    color: theme.colors.background,
+    color: '#fff',
     fontWeight: '700',
     fontSize: theme.fontSize.md,
   },
   linkButton: {
     alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
   },
   linkText: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
   },
   linkHighlight: {
-    color: theme.colors.primary,
+    color: theme.colors.brand,
     fontWeight: '600',
   },
 });

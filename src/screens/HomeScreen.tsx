@@ -1,200 +1,197 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
-  View,
-  Text,
-  FlatList,
-  StyleSheet,
   ActivityIndicator,
+  Alert,
+  Animated,
+  FlatList,
+  LayoutAnimation,
+  Platform,
   Pressable,
+  StyleSheet,
+  Text,
+  UIManager,
+  View,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { AnimatedCard } from '../components/AnimatedCard';
+import { AnimatedButton } from '../components/AnimatedButton';
+import { ProgressBar } from '../components/ProgressBar';
 import { useAuthStore } from '../stores/authStore';
+import { usePatientsStore } from '../stores/patientsStore';
+import { cycleProgress, currentStageLabel } from '../data/patients';
 import { theme } from '../theme';
-import type { FertilityProtocol } from '../types';
+import type { Patient } from '../types';
+import type { HomeScreenProps } from '../navigation/types';
 
-// ============================================
-// CATÁLOGO DE PROTOCOLOS CLÍNICOS — FertiVida Colombia
-// ============================================
-const CLINICAL_PROTOCOLS: FertilityProtocol[] = [
-  {
-    id: 1,
-    title: 'Fecundación In Vitro (FIV) + Microinyección ICSI',
-    specialty: 'Embriología de Alta Complejidad',
-    successRate: 78,
-    durationDays: 25,
-    costCop: 14500000,
-    status: 'alta_complejidad',
-    doctor: 'Dra. Sofía Ramírez',
-  },
-  {
-    id: 2,
-    title: 'Inseminación Artificial Intrauterina (IAU)',
-    specialty: 'Reproducción Asistida Básica',
-    successRate: 42,
-    durationDays: 14,
-    costCop: 4200000,
-    status: 'disponible',
-    doctor: 'Dr. Carlos Mendoza',
-  },
-  {
-    id: 3,
-    title: 'Vitrificación de Ovocitos (Preservación)',
-    specialty: 'Criopreservación Celular',
-    successRate: 85,
-    durationDays: 12,
-    costCop: 8900000,
-    status: 'especializado',
-    doctor: 'Dra. Elena Gómez',
-  },
-  {
-    id: 4,
-    title: 'Test Genético Preimplantacional PGT-A',
-    specialty: 'Genética Reproductiva',
-    successRate: 91,
-    durationDays: 30,
-    costCop: 6800000,
-    status: 'alta_complejidad',
-    doctor: 'Dra. Sofía Ramírez',
-  },
-  {
-    id: 5,
-    title: 'Test de Receptividad Endometrial (ERA + EMMA)',
-    specialty: 'Inmunología Reproductiva',
-    successRate: 68,
-    durationDays: 18,
-    costCop: 5100000,
-    status: 'especializado',
-    doctor: 'Dr. Andrés Castro',
-  },
-  {
-    id: 6,
-    title: 'Microaspiración Epididimaria (MESA / TESE)',
-    specialty: 'Andrología Quirúrgica',
-    successRate: 60,
-    durationDays: 7,
-    costCop: 7500000,
-    status: 'especializado',
-    doctor: 'Dr. Carlos Mendoza',
-  },
-];
+// ⚠️ Android (arquitectura antigua): habilitar LayoutAnimation.
+// Se llama FUERA del componente, una sola vez al cargar el módulo.
+// En la Nueva Arquitectura es un no-op, por eso el optional chaining.
+if (Platform.OS === 'android') {
+  UIManager.setLayoutAnimationEnabledExperimental?.(true);
+}
 
-export function HomeScreen(): React.JSX.Element {
+const STAGGER_MS = 80;
+
+export function HomeScreen({ navigation }: HomeScreenProps): React.JSX.Element {
   const user = useAuthStore((state) => state.user);
-  const [filter, setFilter] = useState<'todos' | 'alta_complejidad' | 'especializado'>('todos');
+  const patients = usePatientsStore((state) => state.patients);
+  const isLoading = usePatientsStore((state) => state.isLoading);
+  const hasLoaded = usePatientsStore((state) => state.hasLoaded);
+  const fetchPatients = usePatientsStore((state) => state.fetchPatients);
+  const addPatient = usePatientsStore((state) => state.addPatient);
+  const removePatient = usePatientsStore((state) => state.removePatient);
 
-  // TanStack Query con cache y simulación controlada
-  const { data, isLoading } = useQuery<FertilityProtocol[]>({
-    queryKey: ['clinical-protocols'],
-    queryFn: async () => {
-      // Simular tiempo de respuesta de servicio clínico
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return CLINICAL_PROTOCOLS;
+  // ─── Entrada en cascada ──────────────────────────────────
+  // Un Animated.Value por paciente (0 = oculta, 1 = visible).
+  // Las pacientes que llegan en la carga inicial empiezan en 0 y entran con stagger;
+  // las que se agregan después empiezan en 1 (su entrada la anima LayoutAnimation).
+  const entrance = useRef(new Map<string, Animated.Value>()).current;
+  const didStagger = useRef(false);
+
+  const getEntrance = (id: string): Animated.Value => {
+    let value = entrance.get(id);
+    if (!value) {
+      value = new Animated.Value(didStagger.current ? 1 : 0);
+      entrance.set(id, value);
+    }
+    return value;
+  };
+
+  useEffect(() => {
+    fetchPatients();
+  }, [fetchPatients]);
+
+  useEffect(() => {
+    if (!hasLoaded || didStagger.current) return;
+    didStagger.current = true;
+
+    Animated.stagger(
+      STAGGER_MS,
+      patients.map((p) =>
+        Animated.timing(getEntrance(p.id), {
+          toValue: 1,
+          duration: 400,
+          useNativeDriver: true, // opacity + translateY → nativo
+        }),
+      ),
+    ).start();
+    // Solo al terminar la carga inicial
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLoaded]);
+
+  // ─── Agregar / eliminar con LayoutAnimation ─────────────
+  const handleAdd = useCallback(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    addPatient();
+  }, [addPatient]);
+
+  const handleRemove = useCallback(
+    (patient: Patient) => {
+      Alert.alert(
+        'Dar de alta',
+        `¿Retirar a ${patient.name} de la lista de ciclos activos?`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Dar de alta',
+            style: 'destructive',
+            onPress: () => {
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              removePatient(patient.id);
+              entrance.delete(patient.id);
+            },
+          },
+        ],
+      );
     },
-  });
+    [removePatient, entrance],
+  );
 
-  const filteredData = (data ?? []).filter((item) => {
-    if (filter === 'todos') return true;
-    return item.status === filter;
-  });
-
-  const formatCop = (val: number) => `$ ${val.toLocaleString('es-CO')} COP`;
-
-  if (isLoading) {
+  if (isLoading || !hasLoaded) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Cargando protocolos clínicos...</Text>
+        <ActivityIndicator size="large" color={theme.colors.accentSoft} />
+        <Text style={styles.loadingText}>Cargando ciclos activos…</Text>
       </View>
     );
   }
 
+  const nearEnd = patients.filter((p) => cycleProgress(p) >= 0.75).length;
+
+  const renderItem = ({ item }: { item: Patient }) => {
+    const value = getEntrance(item.id);
+    const progress = cycleProgress(item);
+
+    return (
+      <Animated.View
+        style={{
+          opacity: value,
+          transform: [
+            { translateY: value.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
+          ],
+        }}
+      >
+        <AnimatedCard
+          onPress={() => navigation.navigate('Detail', { patientId: item.id })}
+          accessibilityLabel={`Ver ficha de ${item.name}`}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{item.name[0]}</Text>
+            </View>
+            <View style={styles.cardTitleBox}>
+              <Text style={styles.patientName}>{item.name}</Text>
+              <Text style={styles.meta}>
+                {item.age} años · {item.doctor.name}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => handleRemove(item)}
+              hitSlop={12}
+              style={styles.removeButton}
+              accessibilityLabel={`Dar de alta a ${item.name}`}
+            >
+              <Text style={styles.removeText}>✕</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.tags}>
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>{item.treatment.type}</Text>
+            </View>
+            <Text style={styles.stage}>
+              Ciclo #{item.cycle.number} · {currentStageLabel(item)}
+            </Text>
+          </View>
+
+          <ProgressBar
+            progress={progress}
+            height={6}
+            label="Progreso del ciclo"
+            valueText={`Día ${item.cycle.currentDay}/${item.cycle.totalDays}`}
+          />
+        </AnimatedCard>
+      </Animated.View>
+    );
+  };
+
   return (
     <View style={styles.container}>
-      {/* Saludo personalizado al profesional de la salud */}
-      <View style={styles.header}>
-        <View style={styles.badgeRow}>
-          <Text style={styles.badge}>Sede Bogotá • FertiVida</Text>
-          <Text style={styles.roleTag}>Especialista Activo</Text>
-        </View>
-        <Text style={styles.greeting}>
-          Hola, {user?.firstName ?? user?.username} 👋
-        </Text>
-        <Text style={styles.subtitle}>
-          Catálogo activo de protocolos de fertilidad y tasas de efectividad clínica.
-        </Text>
-
-        {/* Filtros rápidos por nivel de complejidad */}
-        <View style={styles.filterRow}>
-          <Pressable
-            style={[styles.filterChip, filter === 'todos' && styles.filterChipActive]}
-            onPress={() => setFilter('todos')}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                filter === 'todos' && styles.filterChipTextActive,
-              ]}
-            >
-              Todos ({CLINICAL_PROTOCOLS.length})
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.filterChip, filter === 'alta_complejidad' && styles.filterChipActive]}
-            onPress={() => setFilter('alta_complejidad')}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                filter === 'alta_complejidad' && styles.filterChipTextActive,
-              ]}
-            >
-              Alta Complejidad
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.filterChip, filter === 'especializado' && styles.filterChipActive]}
-            onPress={() => setFilter('especializado')}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                filter === 'especializado' && styles.filterChipTextActive,
-              ]}
-            >
-              Especializado
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
       <FlatList
-        data={filteredData}
-        keyExtractor={(item) => String(item.id)}
+        data={patients}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.protocolBadge}>{item.specialty}</Text>
-              <View style={styles.rateBadge}>
-                <Text style={styles.rateText}>{item.successRate}% Éxito</Text>
-              </View>
-            </View>
-
-            <Text style={styles.itemTitle}>{item.title}</Text>
-
-            <View style={styles.metaRow}>
-              <Text style={styles.metaItem}>⏱️ {item.durationDays} días ciclo</Text>
-              <Text style={styles.metaItem}>👨‍⚕️ {item.doctor}</Text>
-            </View>
-
-            <View style={styles.footerRow}>
-              <Text style={styles.costLabel}>Arancel estimado:</Text>
-              <Text style={styles.costValue}>{formatCop(item.costCop)}</Text>
-            </View>
+        renderItem={renderItem}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.greeting}>Hola, {user?.firstName ?? user?.username ?? 'doctor/a'} 👋</Text>
+            <Text style={styles.subtitle}>
+              {patients.length} pacientes en ciclo activo · {nearEnd} por finalizar
+            </Text>
+            <AnimatedButton title="＋ Registrar paciente" variant="accent" onPress={handleAdd} />
           </View>
-        )}
+        }
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No hay protocolos con el filtro seleccionado</Text>
+          <Text style={styles.emptyText}>No hay pacientes con ciclos activos</Text>
         }
       />
     </View>
@@ -210,36 +207,16 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.background,
     gap: theme.spacing.sm,
+    backgroundColor: theme.colors.background,
   },
   loadingText: {
     color: theme.colors.textSecondary,
     fontSize: theme.fontSize.sm,
   },
   header: {
-    padding: theme.spacing.md,
-    paddingTop: theme.spacing.lg,
-    backgroundColor: theme.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    gap: 6,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  badge: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.primary,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  roleTag: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.success,
-    fontWeight: '600',
+    paddingBottom: theme.spacing.sm,
+    gap: theme.spacing.sm,
   },
   greeting: {
     fontSize: theme.fontSize.xl,
@@ -249,103 +226,75 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
-    lineHeight: 18,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.xs,
-    marginTop: theme.spacing.xs,
-  },
-  filterChip: {
-    backgroundColor: theme.colors.surfaceHover,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  filterChipActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.2)',
-    borderColor: theme.colors.primary,
-  },
-  filterChipText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textSecondary,
-    fontWeight: '500',
-  },
-  filterChipTextActive: {
-    color: theme.colors.primary,
-    fontWeight: '700',
   },
   list: {
     padding: theme.spacing.md,
-    gap: theme.spacing.md,
-  },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.md,
-    gap: theme.spacing.xs,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    gap: theme.spacing.sm,
   },
   cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    gap: theme.spacing.sm,
   },
-  protocolBadge: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-    fontWeight: '600',
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  rateBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.success,
-  },
-  rateText: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.success,
+  avatarText: {
+    color: '#fff',
     fontWeight: '700',
+    fontSize: theme.fontSize.lg,
   },
-  itemTitle: {
+  cardTitleBox: {
+    flex: 1,
+    gap: 2,
+  },
+  patientName: {
     fontSize: theme.fontSize.md,
     fontWeight: '700',
     color: theme.colors.text,
-    lineHeight: 22,
   },
-  metaRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-    marginVertical: 4,
-  },
-  metaItem: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    paddingTop: 8,
-    marginTop: 4,
-  },
-  costLabel: {
-    fontSize: theme.fontSize.xs,
+  meta: {
+    fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
   },
-  costValue: {
+  removeButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.background,
+  },
+  removeText: {
+    color: theme.colors.textMuted,
     fontSize: theme.fontSize.sm,
-    color: theme.colors.primary,
     fontWeight: '700',
+  },
+  tags: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  tag: {
+    backgroundColor: 'rgba(219, 39, 119, 0.18)',
+    borderRadius: theme.radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  tagText: {
+    color: theme.colors.accentSoft,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+  },
+  stage: {
+    flex: 1,
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textSecondary,
   },
   emptyText: {
     color: theme.colors.textMuted,

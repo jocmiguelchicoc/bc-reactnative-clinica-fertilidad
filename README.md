@@ -1,134 +1,104 @@
-# FertiVida Colombia — Semana 08: Autenticación Completa en React Native
+# 🩺 Clínica de Fertilidad: Semana 09, Animaciones Básicas
 
-**Programa:** Bootcamp de Desarrollo Móvil con React Native — SENA  
-**Aprendiz:** José Miguel Chico Camacho  
-**Ficha:** 3228970  
-**Dominio Asignado:** Clínica de Fertilidad (FertiVida Colombia)  
-**Semana:** 08 — Autenticación Completa (JWT + SecureStore + Zustand + Axios Interceptors)
+App para el equipo médico de una clínica de fertilidad. Muestra las **pacientes** con ciclo activo, su **tratamiento** (FIV, ICSI, IIU, Ovodonación, Criopreservación), el **médico** tratante y el avance de su **ciclo**.
+
+Las animaciones sirven para que el equipo lea de un vistazo en qué punto del ciclo va cada paciente y para confirmar cada acción (tocar, registrar, dar de alta).
 
 ---
 
-## 1. Descripción del Proyecto
+## 🚀 Cómo ejecutar
 
-Aplicación móvil clínica desarrollada para **FertiVida Colombia**, centro especializado en medicina reproductiva y fertilidad asistida. Esta entrega corresponde a la **Semana 08**, implementando un flujo completo de autenticación segura para el equipo médico y especialistas, con persistencia protegida mediante hardware nativo (Keystore/Keychain), estado reactivo global con Zustand y renovación desatendida de credenciales expiradas (interceptor Axios 401).
-
----
-
-## 2. Arquitectura de Autenticación y Seguridad
-
-El sistema sigue los más estrictos estándares de seguridad y las directrices de la rúbrica oficial del Bootcamp:
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        FLUJO DE AUTENTICACIÓN                          │
-├────────────────────┬────────────────────┬──────────────────────────────┤
-│ 1. Formulario RHF  │ 2. Zustand Store   │ 3. Storage Cifrado           │
-│    + Zod           │    (useAuthStore)  │    (Expo SecureStore)        │
-├────────────────────┼────────────────────┼──────────────────────────────┤
-│ • LoginScreen      │ • login()          │ • auth_access_token          │
-│ • RegisterScreen   │ • logout()         │ • auth_refresh_token         │
-│ • Validaciones     │ • refreshTokens()  │ • Tokens NUNCA en            │
-│   estrictas        │ • user metadata en │   AsyncStorage o plano       │
-│ • Mensajes claros  │   AsyncStorage     │ • Cifrado nativo de hardware │
-└────────────────────┴────────────────────┴──────────────────────────────┘
+```bash
+pnpm install
+pnpm start
 ```
 
-### 2.1. Tokens en SecureStore (Hardware Nativo)
-- **Implementación:** `src/services/tokenService.ts`
-- **Garantía:** Los tokens (`accessToken` y `refreshToken`) se almacenan de forma **100% aislada en `expo-secure-store`**.
-- **Partialize en Zustand:** La configuración de persistencia del store (`src/stores/authStore.ts`) aplica `partialize` para guardar únicamente metadatos no sensibles (`user` e `isAuthenticated`) en AsyncStorage, cumpliendo la prohibición expresa de guardar tokens o contraseñas en almacenamiento sin cifrar.
-
-### 2.2. Manejo Automático de Expiración (Interceptor Axios 401)
-- **Implementación:** `src/services/api.ts`
-- **Request Interceptor:** Inyecta automáticamente el encabezado `Authorization: Bearer <accessToken>` en cada petición.
-- **Response Interceptor:**
-  1. Captura cualquier respuesta HTTP `401 Unauthorized`.
-  2. Utiliza una bandera de control (`_retry`) para evitar bucles infinitos.
-  3. Extrae de forma segura el `refreshToken` desde SecureStore.
-  4. Llama al endpoint de renovación (`/auth/refresh`).
-  5. Guarda los nuevos tokens en SecureStore y reintenta la petición original con el nuevo token, logrando una experiencia transparente para el especialista.
-  6. Si el refresh falla o el token expiró definitivamente, ejecuta `clearTokens()` y devuelve al usuario al login.
-
-### 2.3. Navegación Condicional Reactiva
-- **Implementación:** `src/navigation/RootNavigator.tsx`
-- **Funcionamiento:** Escucha de manera reactiva el selector `useAuthStore((state) => state.isAuthenticated)`:
-  - Si `false` → Renderiza `AuthNavigator` (`LoginScreen`, `RegisterScreen`).
-  - Si `true` → Renderiza `AppNavigator` (`HomeScreen`, `ProfileScreen`).
-  - La transición se produce de forma atómica y sin renders intermedios no controlados.
+Login de prueba (dummyjson): `emilys` / `emilyspass` (ya viene precargado en el formulario).
 
 ---
 
-## 3. Adaptación al Dominio Clínico (FertiVida Colombia)
+## ✨ Animaciones implementadas
 
-- **`LoginScreen`:** Formulario institucional de acceso para especialistas con accesos rápidos de prueba para agilizar la evaluación académica (`emilys`/`emilyspass` y `dra_sofia`/`fertivida2026`).
-- **`RegisterScreen`:** Formulario médico con validación de coincidencia de contraseña, asignación de especialidad reproductiva y registro médico colegiado.
-- **`HomeScreen`:** Catálogo de protocolos clínicos de fertilidad asistida (FIV con ICSI, Inseminación Intrauterina, Vitrificación de Ovocitos, Test PGT-A, Screening Endometrial ERA), con filtros de complejidad y aranceles en COP.
-- **`ProfileScreen`:** Credenciales clínicas activas del especialista (Registro Médico `RM-COL-322897`, sede Bogotá, pacientes asignados y estado de cifrado en SecureStore) con botón de cierre de sesión seguro con diálogo de confirmación.
+| # | Animación | API | Archivo | Uso en el dominio | `useNativeDriver` |
+|---|-----------|-----|---------|-------------------|-------------------|
+| 1 | Entrada de la ficha | `Animated.parallel` (fade + slide up) | `src/screens/DetailScreen.tsx` | Al abrir la ficha de una paciente, el contenido aparece suavemente | `true` |
+| 2 | Feedback táctil | `Animated.spring` sobre `scale` | `src/components/AnimatedCard.tsx` | La card de paciente se comprime al tocarla y rebota al soltar | `true` |
+| 3 | Progreso del ciclo | `Animated.timing` + `interpolate` (ancho y color) | `src/components/ProgressBar.tsx` | % del ciclo de tratamiento completado (día actual / duración) | `false` ⚠️ |
+| 4 | Entrada en cascada | `Animated.stagger(80, [...])` | `src/screens/HomeScreen.tsx` | Las pacientes aparecen una tras otra al cargar la lista | `true` |
+| 5 | Agregar / dar de alta | `LayoutAnimation.configureNext(Presets.easeInEaseOut)` | `src/screens/HomeScreen.tsx` | Al registrar o dar de alta una paciente, el resto de la lista se reacomoda con animación | n/a |
+| + | Tap de botón | `Animated.timing` (press in) + `Animated.spring` (press out) | `src/components/AnimatedButton.tsx` | Botones "Registrar paciente" y "Registrar avance (+1 día)" | `true` |
 
----
-
-## 4. Estructura de Archivos
-
+### 1. `DetailScreen`: fade in + slide up
 ```
-PROYECTOS/week-08/
-├── src/
-│   ├── components/
-│   │   └── FormField.tsx             # Componente de entrada accesible y reutilizable
-│   ├── navigation/
-│   │   ├── AppNavigator.tsx          # Tab Navigator para usuarios autenticados
-│   │   ├── AuthNavigator.tsx         # Stack Navigator para Login y Registro
-│   │   ├── RootNavigator.tsx         # Navegación condicional reactiva
-│   │   └── types.ts                  # Tipos estrictos de rutas y parámetros
-│   ├── schemas/
-│   │   └── authSchema.ts             # Schemas Zod para Login y Registro
-│   ├── screens/
-│   │   ├── HomeScreen.tsx            # Catálogo clínico de tratamientos y protocolos
-│   │   ├── LoginScreen.tsx           # Formulario de autenticación institucional
-│   │   ├── ProfileScreen.tsx         # Perfil médico, estado de sesión y logout
-│   │   └── RegisterScreen.tsx        # Formulario de nuevo especialista
-│   ├── services/
-│   │   ├── api.ts                    # Axios con auto-inyección Bearer y refresh en 401
-│   │   ├── authService.ts            # Consumo de endpoints de auth (DummyJSON + FertiVida)
-│   │   └── tokenService.ts           # Wrapper de Expo SecureStore
-│   ├── stores/
-│   │   └── authStore.ts              # Zustand store con login, logout y refreshTokens
-│   ├── theme/
-│   │   └── index.ts                  # Tokens de diseño y colores médicos FertiVida
-│   └── types/
-│       └── index.ts                  # Interfaces globales (AuthTokens, AuthUser, FertilityProtocol)
-├── App.tsx                           # QueryClientProvider + RootNavigator
-├── app.json                          # Configuración Expo con esquema de FertiVida
-├── package.json                      # Dependencias exactas y scripts de ejecución
-└── tsconfig.json                     # Configuración estricta de TypeScript
+opacity:    0 → 1
+translateY: 30 → 0
+duración:   500ms   (Animated.parallel)
+```
+La barra de progreso de la ficha empieza con `delay: 250` para que se llene cuando el contenido ya es visible.
+
+### 2. `AnimatedCard`: spring scale
+```
+onPressIn:  1 → 0.95   (spring rápido, sin rebote)
+onPressOut: 0.95 → 1   (spring con friction: 3 → rebote natural)
+```
+
+### 3. `ProgressBar`: interpolate width + color
+Un solo `Animated.Value` (0 → progreso) se interpola en dos salidas:
+```
+width:           [0, 1]      → ['0%', '100%']
+backgroundColor: [0, .5, 1]  → ['#ef4444', '#facc15', '#22c55e']
+```
+- **Rojo**: el ciclo recién empieza (estimulación).
+- **Amarillo**: mitad del ciclo (punción / cultivo / inseminación).
+- **Verde**: fase final (transferencia / espera β-hCG).
+
+La barra se anima al montar **y cada vez que cambia el progreso**. En la ficha, el botón **"Registrar avance (+1 día)"** hace avanzar el ciclo: la barra crece, cambia de color y la etapa actual se actualiza en el timeline.
+
+> ⚠️ `width` y `backgroundColor` no son compatibles con el driver nativo, así que aquí `useNativeDriver: false` es **intencional**. Todas las demás animaciones (`opacity`, `transform`) usan `true`.
+
+### 4. `HomeScreen`: stagger
+Cada paciente tiene su propio `Animated.Value` (0 → 1) que controla `opacity` y `translateY` (24 → 0). Al terminar la carga se lanza `Animated.stagger(80, ...)`. Las pacientes que se agregan después empiezan en 1, porque su entrada la anima LayoutAnimation.
+
+### 5. `HomeScreen`: LayoutAnimation
+```ts
+// fuera del componente
+if (Platform.OS === 'android') {
+  UIManager.setLayoutAnimationEnabledExperimental?.(true);
+}
+
+// antes de cambiar el estado
+LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+addPatient();      // "＋ Registrar paciente"
+removePatient(id); // "✕" → confirmar "Dar de alta"
 ```
 
 ---
 
-## 5. Verificación y Calidad de Código
+## 🗂️ Estructura
 
-- **Compilación TypeScript:** Verificado con `npx tsc --noEmit` (**0 errores, código de salida 0**).
-- **Almacenamiento Seguro:** Acceso y refresco de tokens almacenados exclusivamente en SecureStore cifrado.
-- **Sin código duplicado ni dependencias rotas:** Consistente con las semanas anteriores.
-
----
-
-## 6. Instrucciones de Ejecución
-
-1. **Instalar dependencias:**
-   ```bash
-   npm install
-   ```
-
-2. **Verificar tipado de TypeScript:**
-   ```bash
-   npx tsc --noEmit
-   ```
-
-3. **Iniciar el proyecto en Expo:**
-   ```bash
-   npx expo start
-   ```
-
-4. **Credenciales de prueba sugeridas:**
-   - **Oficial DummyJSON:** Usuario: `emilys` / Contraseña: `emilyspass`
-   - **Especialista FertiVida:** Usuario: `dra_sofia` / Contraseña: `fertivida2026`
+```
+src/
+├── components/
+│   ├── AnimatedCard.tsx     ← spring scale feedback
+│   ├── AnimatedButton.tsx   ← timing + spring tap
+│   ├── ProgressBar.tsx      ← interpolate width + color
+│   └── FormField.tsx
+├── data/patients.ts         ← pacientes, médicos, tratamientos y helpers de ciclo
+├── navigation/
+│   ├── RootNavigator.tsx    ← Auth ↔ App según sesión
+│   ├── AuthNavigator.tsx
+│   ├── AppNavigator.tsx     ← Tabs: Pacientes / Perfil
+│   ├── PatientsNavigator.tsx← Stack: Home → Detail
+│   └── types.ts
+├── screens/
+│   ├── HomeScreen.tsx       ← stagger + LayoutAnimation
+│   ├── DetailScreen.tsx     ← fade in + slide up
+│   ├── LoginScreen.tsx / RegisterScreen.tsx / ProfileScreen.tsx
+├── services/                ← api, authService, tokenService
+├── stores/
+│   ├── authStore.ts
+│   └── patientsStore.ts     ← add / remove / advanceCycleDay (Zustand)
+├── schemas/authSchema.ts
+├── theme/index.ts
+└── types/index.ts           ← Patient, Doctor, Treatment, Cycle
+```
