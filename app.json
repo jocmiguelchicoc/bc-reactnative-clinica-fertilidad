@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "FertiVida - TanStack Query v5",
-    "slug": "bc-reactnative-clinica-fertilidad-semana05",
+    "name": "FertiVida - Formularios y Zod",
+    "slug": "bc-reactnative-clinica-fertilidad-semana06",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,14 +14,14 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.jocmiguelchicoc.clinicafertilidad.week05"
+      "bundleIdentifier": "com.jocmiguelchicoc.clinicafertilidad.week06"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0b1329"
       },
-      "package": "com.jocmiguelchicoc.clinicafertilidad.week05"
+      "package": "com.jocmiguelchicoc.clinicafertilidad.week06"
     }
   }
 }

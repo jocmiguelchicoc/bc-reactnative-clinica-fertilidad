@@ -1,206 +1,279 @@
 // src/screens/CreateScreen.tsx
-// Pantalla de Creación — Semana 05 Networking y TanStack Query v5 (useMutation).
+// Formulario de Registro de Nuevo Tratamiento — FertiVida Colombia
+// Implementado con React Hook Form, validación Zod tipada, FormField reutilizable
+// y mutación con TanStack Query v5.
 
-import React, { useState } from 'react';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import React from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
-import type { HomeStackParamList } from '../navigation/types';
-import type { TreatmentStatus } from '../types';
-import { useCreateTreatment } from '../hooks/useCreateTreatment';
+import type { RootStackParamList } from '../navigation/types';
+import { FormField } from '../components/FormField';
+import { treatmentSchema, type TreatmentFormData, type TreatmentFormInput } from '../schemas/treatmentSchema';
+import { useCreateTreatment } from '../hooks/useItems';
 
-type CreateScreenNavigationProp = NativeStackNavigationProp<
-  HomeStackParamList,
-  'CreateTreatment'
->;
+type CreateNavProp = NativeStackNavigationProp<RootStackParamList, 'Create'>;
 
 export function CreateScreen(): React.JSX.Element {
-  const navigation = useNavigation<CreateScreenNavigationProp>();
-  const { mutate: createTreatmentMutation, isPending } = useCreateTreatment();
+  const navigation = useNavigation<CreateNavProp>();
+  const { mutate: createTreatment, isPending } = useCreateTreatment();
 
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [doctorName, setDoctorName] = useState('');
-  const [specialty, setSpecialty] = useState('');
-  const [successRate, setSuccessRate] = useState('80%');
-  const [durationDays, setDurationDays] = useState('20');
-  const [costCop, setCostCop] = useState('$10.000.000 COP');
-  const [requirements, setRequirements] = useState('Evaluación ginecológica inicial.');
-  const [branches, setBranches] = useState('Bogotá Chicó · Medellín Poblado');
-  const [status, setStatus] = useState<TreatmentStatus>('disponible');
+  // Inicialización de useForm con zodResolver y tipos inferidos
+  const {
+    control,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<TreatmentFormInput, any, TreatmentFormData>({
+    resolver: zodResolver(treatmentSchema),
+    defaultValues: {
+      name: '',
+      doctorName: '',
+      specialty: 'Reproducción Asistida',
+      durationDays: 20,
+      successRate: 70,
+      costCop: 10000000,
+      description: '',
+    },
+    mode: 'onTouched',
+  });
 
-  function handleSubmit(): void {
-    if (!name.trim() || !description.trim() || !doctorName.trim()) {
-      Alert.alert('Campos requeridos', 'Por favor completa el nombre del tratamiento, descripción y especialista.');
-      return;
-    }
+  const isWorking = isSubmitting || isPending;
+  const canSubmit = !isWorking;
 
-    createTreatmentMutation(
+  // Envío del formulario validado por Zod al servidor
+  function onSubmit(data: TreatmentFormData): void {
+    createTreatment(
       {
-        name,
-        description,
-        doctorName,
-        specialty: specialty || 'Reproducción Asistida',
-        successRate,
-        durationDays: parseInt(durationDays, 10) || 15,
-        costCop,
-        requirements,
-        branches,
-        status,
+        name: data.name.trim(),
+        doctorName: data.doctorName.trim(),
+        specialty: data.specialty.trim(),
+        durationDays: data.durationDays,
+        successRate: data.successRate,
+        costCop: data.costCop,
+        description: data.description.trim(),
+        status: data.successRate >= 70 ? 'avanzado' : 'especializado',
       },
       {
         onSuccess: () => {
-          Alert.alert('Éxito', 'El procedimiento fue registrado en el catálogo de FertiVida.', [
-            { text: 'OK', onPress: () => navigation.goBack() },
-          ]);
-        },
-        onError: (err: Error) => {
-          Alert.alert('Error', err.message || 'No se pudo guardar el procedimiento.');
+          navigation.goBack();
         },
       }
     );
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Text style={styles.formTitle}>Registrar Tratamiento de Fertilidad</Text>
-
-      <Text style={styles.label}>Nombre del Procedimiento *</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Ej. FIV con Ovodonación"
-        placeholderTextColor={COLORS.textMuted}
-        value={name}
-        onChangeText={setName}
-      />
-
-      <Text style={styles.label}>Descripción Clínica *</Text>
-      <TextInput
-        style={[styles.input, styles.multiline]}
-        placeholder="Detalles y alcance del procedimiento..."
-        placeholderTextColor={COLORS.textMuted}
-        value={description}
-        onChangeText={setDescription}
-        multiline
-        numberOfLines={3}
-      />
-
-      <Text style={styles.label}>Especialista Responsable *</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Ej. Dra. María Fernanda Gómez"
-        placeholderTextColor={COLORS.textMuted}
-        value={doctorName}
-        onChangeText={setDoctorName}
-      />
-
-      <Text style={styles.label}>Especialidad</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Ej. Embrióloga Clínica"
-        placeholderTextColor={COLORS.textMuted}
-        value={specialty}
-        onChangeText={setSpecialty}
-      />
-
-      <Text style={styles.label}>Tasa de Éxito Estimada</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Ej. 78%"
-        placeholderTextColor={COLORS.textMuted}
-        value={successRate}
-        onChangeText={setSuccessRate}
-      />
-
-      <Text style={styles.label}>Inversión Estimada (COP)</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Ej. $14.000.000 COP"
-        placeholderTextColor={COLORS.textMuted}
-        value={costCop}
-        onChangeText={setCostCop}
-      />
-
-      <Pressable
-        style={[styles.submitBtn, isPending && styles.submitBtnDisabled]}
-        onPress={handleSubmit}
-        disabled={isPending}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
       >
-        {isPending ? (
-          <ActivityIndicator color={COLORS.background} />
-        ) : (
-          <Text style={styles.submitBtnText}>Guardar en la API</Text>
-        )}
-      </Pressable>
-    </ScrollView>
+        <View style={styles.banner}>
+          <Text style={styles.bannerTitle}>Registro Clínico FertiVida</Text>
+          <Text style={styles.bannerSubtitle}>
+            Ingresa la información técnica del protocolo de fertilidad. Todos los campos con (*) son validados por Zod.
+          </Text>
+        </View>
+
+        {/* Campos de texto con FormField reutilizable */}
+        <FormField
+          control={control}
+          name="name"
+          label="Nombre del Procedimiento *"
+          placeholder="Ej: Fecundación In Vitro Avanzada"
+          returnKeyType="next"
+          errorMessage={errors.name?.message}
+        />
+
+        <FormField
+          control={control}
+          name="doctorName"
+          label="Especialista Responsable *"
+          placeholder="Ej: Dra. Sofía Ramírez"
+          returnKeyType="next"
+          errorMessage={errors.doctorName?.message}
+        />
+
+        <FormField
+          control={control}
+          name="specialty"
+          label="Especialidad Médica *"
+          placeholder="Ej: Embriología y Genética Reproductiva"
+          returnKeyType="next"
+          errorMessage={errors.specialty?.message}
+        />
+
+        {/* Campos numéricos conectados con z.coerce.number() */}
+        <View style={styles.row}>
+          <View style={styles.halfCol}>
+            <FormField
+              control={control}
+              name="durationDays"
+              label="Duración (días) *"
+              placeholder="15"
+              keyboardType="numeric"
+              returnKeyType="next"
+              helperText="Entre 1 y 180 días"
+              errorMessage={errors.durationDays?.message}
+            />
+          </View>
+
+          <View style={styles.halfCol}>
+            <FormField
+              control={control}
+              name="successRate"
+              label="Efectividad (%) *"
+              placeholder="75"
+              keyboardType="numeric"
+              returnKeyType="next"
+              helperText="1 a 100%"
+              errorMessage={errors.successRate?.message}
+            />
+          </View>
+        </View>
+
+        <FormField
+          control={control}
+          name="costCop"
+          label="Costo Estimado (COP) *"
+          placeholder="Ej: 12000000"
+          keyboardType="numeric"
+          returnKeyType="next"
+          helperText="Valor en pesos colombianos"
+          errorMessage={errors.costCop?.message}
+        />
+
+        <FormField
+          control={control}
+          name="description"
+          label="Protocolo y Criterios Clínicos *"
+          placeholder="Describe los requerimientos, indicaciones médicas y fases del tratamiento..."
+          multiline
+          numberOfLines={4}
+          errorMessage={errors.description?.message}
+        />
+
+        {/* Botones de acción con bloqueo y feedback de carga */}
+        <View style={styles.actions}>
+          <Pressable
+            style={[styles.button, !canSubmit && styles.buttonDisabled]}
+            onPress={handleSubmit(onSubmit)}
+            disabled={!canSubmit}
+            accessibilityRole="button"
+            accessibilityLabel="Guardar nuevo tratamiento"
+          >
+            {isWorking ? (
+              <View style={styles.buttonLoading}>
+                <ActivityIndicator size="small" color={COLORS.background} />
+                <Text style={styles.buttonText}>Registrando protocolo...</Text>
+              </View>
+            ) : (
+              <Text style={styles.buttonText}>Registrar Tratamiento</Text>
+            )}
+          </Pressable>
+
+          <Pressable
+            style={styles.cancel}
+            onPress={() => navigation.goBack()}
+            disabled={isWorking}
+          >
+            <Text style={styles.cancelText}>Cancelar y volver</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
+// ──────────────────────────────────────────────
+// ESTILOS
+// ──────────────────────────────────────────────
+
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
     backgroundColor: COLORS.background,
   },
+  container: {
+    flex: 1,
+  },
   content: {
-    padding: SPACING.base,
+    padding: SPACING.md,
+    gap: SPACING.xs,
     paddingBottom: SPACING.xxl,
   },
-  formTitle: {
-    fontSize: TYPOGRAPHY.size.lg,
-    fontWeight: TYPOGRAPHY.weight.bold,
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.lg,
-  },
-  label: {
-    fontSize: TYPOGRAPHY.size.xs,
-    fontWeight: TYPOGRAPHY.weight.semibold,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.xs,
-    textTransform: 'uppercase',
-  },
-  input: {
+  banner: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.base,
-    paddingVertical: SPACING.md,
-    color: COLORS.textPrimary,
-    fontSize: TYPOGRAPHY.size.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
-    marginBottom: SPACING.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
   },
-  multiline: {
-    height: 80,
-    textAlignVertical: 'top',
+  bannerTitle: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.accent,
   },
-  submitBtn: {
-    backgroundColor: COLORS.accent,
-    borderRadius: RADIUS.lg,
-    paddingVertical: SPACING.md,
-    alignItems: 'center',
+  bannerSubtitle: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  halfCol: {
+    flex: 1,
+  },
+  actions: {
+    gap: SPACING.sm,
     marginTop: SPACING.md,
   },
-  submitBtnDisabled: {
-    opacity: 0.6,
+  button: {
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
   },
-  submitBtnText: {
+  buttonLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonText: {
+    ...TYPOGRAPHY.body,
+    fontWeight: '700',
     color: COLORS.background,
-    fontSize: TYPOGRAPHY.size.base,
-    fontWeight: TYPOGRAPHY.weight.bold,
+  },
+  cancel: {
+    alignItems: 'center',
+    paddingVertical: SPACING.sm,
+  },
+  cancelText: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.textMuted,
   },
 });

@@ -1,9 +1,8 @@
 // src/screens/HomeScreen.tsx
-// Pantalla de Catálogo — Semana 05 Networking y TanStack Query v5.
+// Catálogo de Tratamientos Clínicos FertiVida Colombia con TanStack Query v5
+// Permite consultar tratamientos, realizar pull-to-refresh y navegar a CreateScreen y EditScreen.
 
 import React from 'react';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
 import {
   ActivityIndicator,
   FlatList,
@@ -12,99 +11,36 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
-import type { FertilityTreatment, TreatmentStatus } from '../types';
-import type { HomeStackParamList } from '../navigation/types';
-import { useTreatments } from '../hooks/useTreatments';
+import { useTreatments } from '../hooks/useItems';
+import type { FertilityTreatment } from '../types';
+import type { RootStackParamList } from '../navigation/types';
 
-type HomeScreenNavigationProp = NativeStackNavigationProp<
-  HomeStackParamList,
-  'HomeList'
->;
-
-function getStatusStyle(status: TreatmentStatus): { bg: string; text: string; label: string } {
-  switch (status) {
-    case 'disponible':
-      return { bg: COLORS.successDim, text: COLORS.success, label: 'Disponible' };
-    case 'especializado':
-      return { bg: COLORS.infoDim, text: COLORS.info, label: 'Especializado' };
-    case 'avanzado':
-      return { bg: COLORS.pinkDim, text: COLORS.pink, label: 'Alta Complejidad' };
-    default:
-      return { bg: COLORS.accentDim, text: COLORS.accent, label: 'Disponible' };
-  }
-}
+type HomeNavProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 
 export function HomeScreen(): React.JSX.Element {
-  const navigation = useNavigation<HomeScreenNavigationProp>();
+  const navigation = useNavigation<HomeNavProp>();
+  const { data, isLoading, isError, isFetching, refetch } = useTreatments();
 
-  // Consumo declarativo con TanStack Query v5
-  const { data: treatments, isLoading, isError, isFetching, refetch, error } = useTreatments();
-
-  function handleItemPress(item: FertilityTreatment): void {
-    navigation.navigate('HomeDetail', {
-      id: item.id,
-      name: item.name,
-      description: item.description,
-      doctorName: item.doctorName,
-      specialty: item.specialty,
-      successRate: item.successRate,
-      durationDays: item.durationDays,
-      costCop: item.costCop,
-      requirements: item.requirements,
-      branches: item.branches,
-      status: item.status,
-    });
-  }
-  function renderItem({ item }: { item: FertilityTreatment }): React.JSX.Element {
-    const statusStyle = getStatusStyle(item.status);
-
-    return (
-      <Pressable
-        style={({ pressed }: { pressed: boolean }) => [styles.card, pressed && styles.cardPressed]}
-        onPress={() => navigation.navigate('HomeDetail', item)}
-      >
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardId}>{item.id}</Text>
-          <View style={[styles.badge, { backgroundColor: statusStyle.bg }]}>
-            <Text style={[styles.badgeText, { color: statusStyle.text }]}>
-              {statusStyle.label}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.itemName}>{item.name}</Text>
-        <Text style={styles.itemDescription} numberOfLines={2}>
-          {item.description}
-        </Text>
-
-        <View style={styles.cardFooter}>
-          <Text style={styles.doctorText} numberOfLines={1}>👨‍⚕️ {item.doctorName}</Text>
-          <Text style={styles.costText}>{item.costCop}</Text>
-        </View>
-      </Pressable>
-    );
-  }
-
-  // Estado de Carga (Loading State)
   if (isLoading) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={styles.centered}>
         <ActivityIndicator size="large" color={COLORS.accent} />
-        <Text style={styles.loadingText}>Cargando catálogo vía TanStack Query...</Text>
+        <Text style={styles.loadingText}>Cargando catálogo clínico FertiVida...</Text>
       </View>
     );
   }
 
-  // Estado de Error (Error State)
   if (isError) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={styles.centered}>
         <Text style={styles.errorIcon}>⚠️</Text>
-        <Text style={styles.errorTitle}>Error al consultar la API</Text>
-        <Pressable style={styles.retryBtn} onPress={() => refetch()}>
-          <Text style={styles.retryBtnText}>Reintentar</Text>
+        <Text style={styles.errorText}>No se pudo sincronizar el catálogo de tratamientos</Text>
+        <Pressable style={styles.retryBtn} onPress={() => void refetch()}>
+          <Text style={styles.retryText}>Reintentar conexión</Text>
         </Pressable>
       </View>
     );
@@ -113,164 +49,274 @@ export function HomeScreen(): React.JSX.Element {
   return (
     <View style={styles.container}>
       <FlatList
-        data={treatments || []}
-        keyExtractor={(item: FertilityTreatment) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.list}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        data={data ?? []}
+        keyExtractor={(item) => String(item.id)}
+        refreshing={isFetching && !isLoading}
         onRefresh={refetch}
-        refreshing={isFetching}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyText}>No hay tratamientos registrados en el sistema.</Text>
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.institutionTitle}>Unidad de Reproducción Asistida</Text>
+            <Text style={styles.institutionSubtitle}>
+              Selecciona un tratamiento para editar o presiona "+ Nuevo" para agregar
+            </Text>
+            <View style={styles.badgeRow}>
+              <Text style={styles.countBadge}>
+                {data?.length ?? 0} Procedimientos Registrados
+              </Text>
+            </View>
           </View>
         }
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>No hay tratamientos registrados en el sistema</Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <TreatmentCard
+            treatment={item}
+            onPress={() => navigation.navigate('Edit', { id: item.id, name: item.name })}
+          />
+        )}
       />
-
-      {/* Botón flotante para registrar nuevo tratamiento (useMutation) */}
-      <Pressable
-        style={styles.fab}
-        onPress={() => navigation.navigate('CreateTreatment')}
-      >
-        <Text style={styles.fabText}>+ Crear Tratamiento</Text>
-      </Pressable>
     </View>
   );
 }
+
+// ──────────────────────────────────────────────
+// Componente de Tarjeta de Tratamiento
+// ──────────────────────────────────────────────
+
+interface TreatmentCardProps {
+  treatment: FertilityTreatment;
+  onPress: () => void;
+}
+
+function TreatmentCard({ treatment, onPress }: TreatmentCardProps): React.JSX.Element {
+  const formattedCost = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(treatment.costCop);
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Editar tratamiento ${treatment.name}`}
+    >
+      <View style={styles.cardHeader}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>
+            {treatment.name.slice(0, 2).toUpperCase()}
+          </Text>
+        </View>
+        <View style={styles.titleArea}>
+          <Text style={styles.treatmentName} numberOfLines={1}>
+            {treatment.name}
+          </Text>
+          <Text style={styles.doctorInfo} numberOfLines={1}>
+            👨‍⚕️ {treatment.doctorName} · {treatment.specialty}
+          </Text>
+        </View>
+        <Text style={styles.chevron}>›</Text>
+      </View>
+
+      <Text style={styles.description} numberOfLines={2}>
+        {treatment.description}
+      </Text>
+
+      <View style={styles.cardFooter}>
+        <View style={styles.tagsContainer}>
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>⏱️ {treatment.durationDays} días</Text>
+          </View>
+          <View style={[styles.tag, styles.tagSuccess]}>
+            <Text style={styles.tagSuccessText}>🎯 {treatment.successRate}% éxito</Text>
+          </View>
+        </View>
+        <Text style={styles.priceText}>{formattedCost}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+// ──────────────────────────────────────────────
+// ESTILOS
+// ──────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  centerContainer: {
+  list: {
     flex: 1,
-    backgroundColor: COLORS.background,
-    justifyContent: 'center',
+  },
+  content: {
+    padding: SPACING.md,
+    gap: SPACING.md,
+    paddingBottom: SPACING.xxl,
+  },
+  header: {
+    marginBottom: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
+  },
+  institutionTitle: {
+    ...TYPOGRAPHY.h2,
+    color: COLORS.accent,
+  },
+  institutionSubtitle: {
+    ...TYPOGRAPHY.caption,
+    marginTop: 2,
+    color: COLORS.textSecondary,
+  },
+  badgeRow: {
+    marginTop: SPACING.sm,
+  },
+  countBadge: {
+    ...TYPOGRAPHY.label,
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.surfaceAlt,
+    color: COLORS.textMuted,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  centered: {
+    flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.md,
+    backgroundColor: COLORS.background,
     padding: SPACING.xl,
   },
   loadingText: {
-    marginTop: SPACING.md,
+    ...TYPOGRAPHY.caption,
     color: COLORS.textSecondary,
-    fontSize: TYPOGRAPHY.size.sm,
   },
   errorIcon: {
-    fontSize: 48,
-    marginBottom: SPACING.md,
+    fontSize: 40,
   },
-  errorTitle: {
-    fontSize: TYPOGRAPHY.size.lg,
-    fontWeight: TYPOGRAPHY.weight.bold,
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.xs,
-  },
-  errorMessage: {
-    fontSize: TYPOGRAPHY.size.sm,
-    color: COLORS.textMuted,
+  errorText: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.errorLight,
     textAlign: 'center',
-    marginBottom: SPACING.lg,
   },
   retryBtn: {
     backgroundColor: COLORS.accent,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
     borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.sm + 2,
   },
-  retryBtnText: {
+  retryText: {
+    ...TYPOGRAPHY.body,
+    fontWeight: '700',
     color: COLORS.background,
-    fontWeight: TYPOGRAPHY.weight.bold,
-    fontSize: TYPOGRAPHY.size.sm,
   },
-  list: {
-    padding: SPACING.base,
-    paddingBottom: 80,
+  emptyContainer: {
+    padding: SPACING.xl,
+    alignItems: 'center',
+  },
+  emptyText: {
+    ...TYPOGRAPHY.caption,
+    textAlign: 'center',
   },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
-    padding: SPACING.base,
     borderWidth: 1,
     borderColor: COLORS.border,
+    padding: SPACING.md,
+    gap: SPACING.sm,
   },
   cardPressed: {
-    backgroundColor: COLORS.surfaceAlt,
     borderColor: COLORS.accent,
+    backgroundColor: COLORS.surfaceAlt,
   },
   cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.xs,
+    gap: SPACING.sm,
   },
-  cardId: {
-    fontSize: TYPOGRAPHY.size.xs,
-    fontWeight: TYPOGRAPHY.weight.semibold,
-    color: COLORS.textMuted,
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.accentDim,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  badge: {
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
+  avatarText: {
+    ...TYPOGRAPHY.h3,
+    color: COLORS.accent,
+    fontWeight: '800',
   },
-  badgeText: {
-    fontSize: TYPOGRAPHY.size.xs,
-    fontWeight: TYPOGRAPHY.weight.bold,
+  titleArea: {
+    flex: 1,
   },
-  itemName: {
-    fontSize: TYPOGRAPHY.size.md,
-    fontWeight: TYPOGRAPHY.weight.bold,
+  treatmentName: {
+    ...TYPOGRAPHY.h3,
     color: COLORS.textPrimary,
-    marginBottom: SPACING.xs,
   },
-  itemDescription: {
-    fontSize: TYPOGRAPHY.size.sm,
+  doctorInfo: {
+    ...TYPOGRAPHY.caption,
     color: COLORS.textSecondary,
-    marginBottom: SPACING.md,
+    marginTop: 2,
+  },
+  chevron: {
+    fontSize: 22,
+    color: COLORS.textMuted,
+    fontWeight: '300',
+  },
+  description: {
+    ...TYPOGRAPHY.body,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 18,
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingTop: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderLight,
   },
-  doctorText: {
-    fontSize: TYPOGRAPHY.size.xs,
+  tagsContainer: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
+  },
+  tag: {
+    backgroundColor: COLORS.surfaceAlt,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+  },
+  tagText: {
+    ...TYPOGRAPHY.caption,
+    fontSize: 11,
     color: COLORS.textMuted,
   },
-  costText: {
-    fontSize: TYPOGRAPHY.size.xs,
+  tagSuccess: {
+    backgroundColor: COLORS.successDim,
+  },
+  tagSuccessText: {
+    ...TYPOGRAPHY.caption,
+    fontSize: 11,
     color: COLORS.success,
-    fontWeight: TYPOGRAPHY.weight.bold,
+    fontWeight: '600',
   },
-  separator: {
-    height: SPACING.sm,
-  },
-  emptyBox: {
-    padding: SPACING.xl,
-    alignItems: 'center',
-  },
-  emptyText: {
-    color: COLORS.textMuted,
-    fontSize: TYPOGRAPHY.size.sm,
-  },
-  fab: {
-    position: 'absolute',
-    bottom: SPACING.lg,
-    right: SPACING.lg,
-    backgroundColor: COLORS.accent,
-    borderRadius: RADIUS.full,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-  },
-  fabText: {
-    color: COLORS.background,
-    fontWeight: TYPOGRAPHY.weight.bold,
-    fontSize: TYPOGRAPHY.size.sm,
+  priceText: {
+    ...TYPOGRAPHY.body,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.accentLight,
   },
 });
