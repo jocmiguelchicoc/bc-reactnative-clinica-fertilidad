@@ -1,20 +1,24 @@
 // src/components/FormField.tsx
-// Componente reutilizable que encapsula Controller + TextInput + mensaje de error inline.
-// Cumple estrictamente con la rúbrica: uso de Controller con render prop,
-// y reutilización transversal en CreateScreen y EditScreen.
+// Componente reutilizable: encapsula Controller + TextInput + error.
+// Reutilizado de semana 06 para FertiVida Colombia.
 
 import React from 'react';
-import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
-
+import {
+  Controller,
+  type Control,
+  type FieldPath,
+  type FieldValues,
+} from 'react-hook-form';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputProps,
+  View,
+} from 'react-native';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
 
-// ──────────────────────────────────────────────────────────
-// Props del componente con Generics de React Hook Form
-// ──────────────────────────────────────────────────────────
-
-export interface FormFieldProps<T extends FieldValues = any>
-  extends Omit<TextInputProps, 'value' | 'defaultValue'> {
+export interface FormFieldProps<T extends FieldValues> extends Omit<TextInputProps, 'value' | 'defaultValue'> {
   control: Control<T, any>;
   name: FieldPath<T>;
   label: string;
@@ -22,64 +26,45 @@ export interface FormFieldProps<T extends FieldValues = any>
   helperText?: string;
 }
 
-// ──────────────────────────────────────────────────────────
-// Componente FormField
-// ──────────────────────────────────────────────────────────
-
-export function FormField<T extends FieldValues = FieldValues>({
+export function FormField<T extends FieldValues>({
   control,
   name,
   label,
   errorMessage,
   helperText,
   style,
-  ...textInputProps
+  ...inputProps
 }: FormFieldProps<T>): React.JSX.Element {
   return (
-    <View style={styles.container}>
+    <View style={styles.field}>
       <View style={styles.labelRow}>
         <Text style={styles.label}>{label}</Text>
         {helperText && !errorMessage ? (
-          <Text style={styles.helperText}>{helperText}</Text>
+          <Text style={styles.helper}>{helperText}</Text>
         ) : null}
       </View>
-
       <Controller
         control={control}
         name={name}
-        render={({ field: { onChange, onBlur, value } }) => {
-          // Manejo robusto de valores numéricos o nulos para TextInput nativo
-          const displayValue =
-            value === undefined || value === null
-              ? ''
-              : typeof value === 'number'
-                ? String(value)
-                : String(value);
-
-          return (
-            <TextInput
-              style={[
-                styles.input,
-                textInputProps.multiline && styles.multilineInput,
-                !!errorMessage && styles.inputError,
-                style,
-              ]}
-              value={displayValue}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              placeholderTextColor={COLORS.textMuted}
-              selectionColor={COLORS.accent}
-              {...textInputProps}
-            />
-          );
-        }}
+        render={({ field: { onChange, onBlur, value } }) => (
+          <TextInput
+            style={[
+              styles.input,
+              inputProps.multiline && styles.multilineInput,
+              errorMessage ? styles.inputError : null,
+              style,
+            ]}
+            value={value !== undefined && value !== null ? String(value) : ''}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholderTextColor={COLORS.textMuted}
+            {...inputProps}
+          />
+        )}
       />
-
-      {/* Mensaje de error visible inline bajo el campo */}
+      {/* minHeight: 16 evita saltos de layout al aparecer/desaparecer el error */}
       {errorMessage ? (
-        <Text style={styles.error} numberOfLines={2}>
-          ⚠️ {errorMessage}
-        </Text>
+        <Text style={styles.error} numberOfLines={2}>⚠️ {errorMessage}</Text>
       ) : (
         <View style={styles.errorSpacer} />
       )}
@@ -87,54 +72,25 @@ export function FormField<T extends FieldValues = FieldValues>({
   );
 }
 
-// ──────────────────────────────────────────────────────────
-// Estilos
-// ──────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: SPACING.xs,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: SPACING.xs,
-  },
-  label: {
-    ...TYPOGRAPHY.label,
-    color: COLORS.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  helperText: {
-    ...TYPOGRAPHY.helper,
-    color: COLORS.textMuted,
-  },
+  field: { gap: SPACING.xs, marginBottom: SPACING.xs },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  label: { ...TYPOGRAPHY.label, color: COLORS.textSecondary },
+  helper: { ...TYPOGRAPHY.caption, fontSize: 11 },
   input: {
-    backgroundColor: COLORS.card,
-    borderWidth: 1.2,
+    borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2,
-    ...TYPOGRAPHY.body,
-    color: COLORS.textPrimary,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm + 4,
+    color: COLORS.text,
+    backgroundColor: COLORS.surface,
+    fontSize: 15,
   },
   multilineInput: {
     minHeight: 88,
     textAlignVertical: 'top',
   },
-  inputError: {
-    borderColor: COLORS.error,
-    backgroundColor: 'rgba(239, 68, 68, 0.05)',
-  },
-  error: {
-    ...TYPOGRAPHY.error,
-    marginTop: 4,
-    minHeight: 16,
-  },
-  errorSpacer: {
-    height: 12,
-  },
+  inputError: { borderColor: COLORS.danger, backgroundColor: 'rgba(239, 68, 68, 0.05)' },
+  error: { fontSize: 12, color: COLORS.danger, minHeight: 16, marginTop: 2 },
+  errorSpacer: { height: 8 },
 });

@@ -1,18 +1,12 @@
 // src/navigation/RootNavigator.tsx
-// Stack principal: Home → Create (modal) | Home → Edit (push)
-// Configurado con la estética institucional de FertiVida Colombia
-
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
 import { HomeScreen } from '../screens/HomeScreen';
 import { CreateScreen } from '../screens/CreateScreen';
-import { EditScreen } from '../screens/EditScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import type { RootStackParamList } from './types';
+import { COLORS } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -21,73 +15,44 @@ export function RootNavigator(): React.JSX.Element {
     <Stack.Navigator
       screenOptions={{
         headerStyle: { backgroundColor: COLORS.surface },
-        headerTintColor: COLORS.accent,
-        headerTitleStyle: { ...TYPOGRAPHY.h3, color: COLORS.textPrimary },
-        headerShadowVisible: false,
+        headerTintColor: COLORS.text,
+        headerTitleStyle: { fontWeight: '700' },
         contentStyle: { backgroundColor: COLORS.background },
       }}
     >
       <Stack.Screen
         name="Home"
         component={HomeScreen}
-        options={{
-          title: 'FertiVida Colombia',
-          headerRight: () => <AddTreatmentButton />,
-        }}
+        options={({ navigation }) => ({
+          title: 'Ítems',
+          headerRight: () => (
+            <Pressable
+              onPress={() => navigation.navigate('Create')}
+              style={{ marginRight: 4 }}
+            >
+              <Text style={{ color: COLORS.accent, fontSize: 28, lineHeight: 32 }}>+</Text>
+            </Pressable>
+          ),
+          headerLeft: () => (
+            <Pressable
+              onPress={() => navigation.navigate('Settings')}
+              style={{ marginLeft: 4, marginRight: 12 }}
+            >
+              <Text style={{ color: COLORS.accent, fontSize: 20 }}>⚙️</Text>
+            </Pressable>
+          ),
+        })}
       />
       <Stack.Screen
         name="Create"
         component={CreateScreen}
-        options={{
-          title: 'Nuevo Tratamiento',
-          presentation: 'modal',
-          headerTitleStyle: { ...TYPOGRAPHY.h3, color: COLORS.textPrimary },
-        }}
+        options={{ title: 'Crear ítem', presentation: 'modal' }}
       />
       <Stack.Screen
-        name="Edit"
-        component={EditScreen}
-        options={({ route }) => ({
-          title: route.params.name || 'Editar Tratamiento',
-          headerTitleStyle: { ...TYPOGRAPHY.h3, color: COLORS.textPrimary },
-        })}
+        name="Settings"
+        component={SettingsScreen}
+        options={{ title: 'Ajustes' }}
       />
     </Stack.Navigator>
   );
 }
-
-// Botón de acción rápida "+" en el header de HomeScreen
-function AddTreatmentButton(): React.JSX.Element {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-
-  return (
-    <Pressable
-      onPress={() => navigation.navigate('Create')}
-      style={({ pressed }) => [styles.addBtn, pressed && styles.addBtnPressed]}
-      hitSlop={10}
-      accessibilityRole="button"
-      accessibilityLabel="Crear nuevo tratamiento de fertilidad"
-    >
-      <Text style={styles.addBtnText}>+ Nuevo</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  addBtn: {
-    backgroundColor: COLORS.accentDim,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs + 2,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-  },
-  addBtnPressed: {
-    opacity: 0.7,
-  },
-  addBtnText: {
-    ...TYPOGRAPHY.label,
-    color: COLORS.accent,
-    fontWeight: '700',
-  },
-});

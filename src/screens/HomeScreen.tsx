@@ -1,8 +1,9 @@
 // src/screens/HomeScreen.tsx
-// Catálogo de Tratamientos Clínicos FertiVida Colombia con TanStack Query v5
-// Permite consultar tratamientos, realizar pull-to-refresh y navegar a CreateScreen y EditScreen.
+// Lista de ítems con soporte offline (caché AsyncStorage) y
+// respeto de las preferencias del usuario (orden, modo compacto).
+// Esta pantalla está COMPLETAMENTE IMPLEMENTADA — es el punto de partida.
 
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,36 +12,76 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
+import type { HomeScreenProps } from '../navigation/types';
+import { useItems } from '../hooks/useItems';
+import { usePreferences } from '../hooks/usePreferences';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
-import { useTreatments } from '../hooks/useItems';
-import type { FertilityTreatment } from '../types';
-import type { RootStackParamList } from '../navigation/types';
+import type { Item } from '../types';
 
-type HomeNavProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
+// ─── Sub-componente: fila de ítem ────────────────────────────────────────────
 
-export function HomeScreen(): React.JSX.Element {
-  const navigation = useNavigation<HomeNavProp>();
-  const { data, isLoading, isError, isFetching, refetch } = useTreatments();
+interface ItemRowProps {
+  item: Item;
+  compact: boolean;
+}
+
+function ItemRow({ item, compact }: ItemRowProps): React.JSX.Element {
+  return (
+    <View style={[styles.row, compact && styles.rowCompact]}>
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>{String(item.id)}</Text>
+      </View>
+      <View style={styles.rowContent}>
+        <Text style={styles.rowTitle} numberOfLines={compact ? 1 : 2}>
+          {item.title}
+        </Text>
+        {!compact && (
+          <Text style={styles.rowBody} numberOfLines={2}>
+            {item.body}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+// ─── Pantalla ────────────────────────────────────────────────────────────────
+
+export function HomeScreen({ navigation }: HomeScreenProps): React.JSX.Element {
+  const { data, isLoading, isError, refetch, isFetching } = useItems();
+  const { sortOrder, compactMode } = usePreferences();
+
+  // Aplicar ordenación de la preferencia MMKV
+  const sortedItems = React.useMemo(() => {
+    if (!data?.items) return [];
+    return [...data.items].sort((a, b) =>
+      sortOrder === 'asc'
+        ? a.title.localeCompare(b.title)
+        : b.title.localeCompare(a.title),
+    );
+  }, [data?.items, sortOrder]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: Item }) => (
+      <ItemRow item={item} compact={compactMode} />
+    ),
+    [compactMode],
+  );
 
   if (isLoading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color={COLORS.accent} />
-        <Text style={styles.loadingText}>Cargando catálogo clínico FertiVida...</Text>
       </View>
     );
   }
 
-  if (isError) {
+  if (isError && !data) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorIcon}>⚠️</Text>
-        <Text style={styles.errorText}>No se pudo sincronizar el catálogo de tratamientos</Text>
-        <Pressable style={styles.retryBtn} onPress={() => void refetch()}>
-          <Text style={styles.retryText}>Reintentar conexión</Text>
+        <Text style={styles.errorText}>No hay conexión y no hay caché disponible</Text>
+        <Pressable style={styles.retryBtn} onPress={() => refetch()}>
+          <Text style={styles.retryText}>Reintentar</Text>
         </Pressable>
       </View>
     );
@@ -48,275 +89,82 @@ export function HomeScreen(): React.JSX.Element {
 
   return (
     <View style={styles.container}>
+      {/* Banner offline — visible cuando los datos vienen del cache */}
+      {data?.source === 'cache' && (
+        <View style={styles.offlineBanner}>
+          <Text style={styles.offlineText}>
+            ⚠️  Sin red — mostrando datos guardados localmente
+          </Text>
+        </View>
+      )}
+
       <FlatList
-        style={styles.list}
-        contentContainerStyle={styles.content}
-        data={data ?? []}
+        data={sortedItems}
         keyExtractor={(item) => String(item.id)}
-        refreshing={isFetching && !isLoading}
+        renderItem={renderItem}
+        contentContainerStyle={styles.list}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
         onRefresh={refetch}
+        refreshing={isFetching && !isLoading}
         ListHeaderComponent={
-          <View style={styles.header}>
-            <Text style={styles.institutionTitle}>Unidad de Reproducción Asistida</Text>
-            <Text style={styles.institutionSubtitle}>
-              Selecciona un tratamiento para editar o presiona "+ Nuevo" para agregar
+          <View style={styles.listHeader}>
+            <Text style={styles.listHeaderText}>
+              {sortedItems.length} ítems · Orden: {sortOrder === 'asc' ? 'A→Z' : 'Z→A'}
+              {compactMode ? ' · Compacto' : ''}
             </Text>
-            <View style={styles.badgeRow}>
-              <Text style={styles.countBadge}>
-                {data?.length ?? 0} Procedimientos Registrados
-              </Text>
-            </View>
           </View>
         }
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No hay tratamientos registrados en el sistema</Text>
+          <View style={styles.centered}>
+            <Text style={TYPOGRAPHY.body}>No hay ítems</Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <TreatmentCard
-            treatment={item}
-            onPress={() => navigation.navigate('Edit', { id: item.id, name: item.name })}
-          />
-        )}
       />
     </View>
   );
 }
 
-// ──────────────────────────────────────────────
-// Componente de Tarjeta de Tratamiento
-// ──────────────────────────────────────────────
-
-interface TreatmentCardProps {
-  treatment: FertilityTreatment;
-  onPress: () => void;
-}
-
-function TreatmentCard({ treatment, onPress }: TreatmentCardProps): React.JSX.Element {
-  const formattedCost = new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(treatment.costCop);
-
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`Editar tratamiento ${treatment.name}`}
-    >
-      <View style={styles.cardHeader}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {treatment.name.slice(0, 2).toUpperCase()}
-          </Text>
-        </View>
-        <View style={styles.titleArea}>
-          <Text style={styles.treatmentName} numberOfLines={1}>
-            {treatment.name}
-          </Text>
-          <Text style={styles.doctorInfo} numberOfLines={1}>
-            👨‍⚕️ {treatment.doctorName} · {treatment.specialty}
-          </Text>
-        </View>
-        <Text style={styles.chevron}>›</Text>
-      </View>
-
-      <Text style={styles.description} numberOfLines={2}>
-        {treatment.description}
-      </Text>
-
-      <View style={styles.cardFooter}>
-        <View style={styles.tagsContainer}>
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>⏱️ {treatment.durationDays} días</Text>
-          </View>
-          <View style={[styles.tag, styles.tagSuccess]}>
-            <Text style={styles.tagSuccessText}>🎯 {treatment.successRate}% éxito</Text>
-          </View>
-        </View>
-        <Text style={styles.priceText}>{formattedCost}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-// ──────────────────────────────────────────────
-// ESTILOS
-// ──────────────────────────────────────────────
+// ─── Estilos ─────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
+  container: { flex: 1, backgroundColor: COLORS.background },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: SPACING.md },
+  list: { paddingVertical: SPACING.sm },
+  listHeader: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
+  listHeaderText: { ...TYPOGRAPHY.caption },
+  separator: { height: 1, backgroundColor: COLORS.border, marginHorizontal: SPACING.md },
+  offlineBanner: {
+    backgroundColor: '#78350f',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
   },
-  list: {
-    flex: 1,
-  },
-  content: {
-    padding: SPACING.md,
-    gap: SPACING.md,
-    paddingBottom: SPACING.xxl,
-  },
-  header: {
-    marginBottom: SPACING.sm,
-    paddingHorizontal: SPACING.xs,
-  },
-  institutionTitle: {
-    ...TYPOGRAPHY.h2,
-    color: COLORS.accent,
-  },
-  institutionSubtitle: {
-    ...TYPOGRAPHY.caption,
-    marginTop: 2,
-    color: COLORS.textSecondary,
-  },
-  badgeRow: {
-    marginTop: SPACING.sm,
-  },
-  countBadge: {
-    ...TYPOGRAPHY.label,
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.surfaceAlt,
-    color: COLORS.textMuted,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.md,
-    backgroundColor: COLORS.background,
-    padding: SPACING.xl,
-  },
-  loadingText: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
-  },
-  errorIcon: {
-    fontSize: 40,
-  },
-  errorText: {
-    ...TYPOGRAPHY.h3,
-    color: COLORS.errorLight,
-    textAlign: 'center',
-  },
+  offlineText: { ...TYPOGRAPHY.caption, color: '#fbbf24' },
+  errorText: { ...TYPOGRAPHY.body, textAlign: 'center' },
   retryBtn: {
     backgroundColor: COLORS.accent,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.sm + 2,
-  },
-  retryText: {
-    ...TYPOGRAPHY.body,
-    fontWeight: '700',
-    color: COLORS.background,
-  },
-  emptyContainer: {
-    padding: SPACING.xl,
-    alignItems: 'center',
-  },
-  emptyText: {
-    ...TYPOGRAPHY.caption,
-    textAlign: 'center',
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: SPACING.sm,
-  },
-  cardPressed: {
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.surfaceAlt,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.accentDim,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    ...TYPOGRAPHY.h3,
-    color: COLORS.accent,
-    fontWeight: '800',
-  },
-  titleArea: {
-    flex: 1,
-  },
-  treatmentName: {
-    ...TYPOGRAPHY.h3,
-    color: COLORS.textPrimary,
-  },
-  doctorInfo: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  chevron: {
-    fontSize: 22,
-    color: COLORS.textMuted,
-    fontWeight: '300',
-  },
-  description: {
-    ...TYPOGRAPHY.body,
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    lineHeight: 18,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: SPACING.xs,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-  },
-  tagsContainer: {
-    flexDirection: 'row',
-    gap: SPACING.xs,
-  },
-  tag: {
-    backgroundColor: COLORS.surfaceAlt,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
     borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
   },
-  tagText: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 11,
-    color: COLORS.textMuted,
+  retryText: { ...TYPOGRAPHY.body, color: '#fff', fontWeight: '700' },
+  row: {
+    flexDirection: 'row',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
   },
-  tagSuccess: {
-    backgroundColor: COLORS.successDim,
+  rowCompact: { paddingVertical: SPACING.sm },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.accent,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  tagSuccessText: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 11,
-    color: COLORS.success,
-    fontWeight: '600',
-  },
-  priceText: {
-    ...TYPOGRAPHY.body,
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.accentLight,
-  },
+  avatarText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  rowContent: { flex: 1, gap: 2 },
+  rowTitle: { ...TYPOGRAPHY.body, fontWeight: '600' },
+  rowBody: { ...TYPOGRAPHY.caption },
 });

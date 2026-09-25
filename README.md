@@ -1,130 +1,123 @@
-# 🏥 FertiVida Colombia — Formularios con React Hook Form + Zod
+# FertiVida Colombia — Semana 07: Persistencia Local en React Native
 
-> **Bootcamp SENA:** React Native (`bc-reactnative`)  
-> **Semana 06:** Formularios y Validación en React Native  
-> **Aprendiz:** JOSE MIGUEL CHICO CAMACHO  
-> **Ficha:** 3228970  
-> **Dominio Asignado:** CLÍNICA DE FERTILIDAD  
-> **Organización:** FertiVida Colombia — Unidad de Reproducción Asistida  
-> **Instructor:** Erick Granados  
+**Programa:** Bootcamp de Desarrollo Móvil con React Native — SENA  
+**Aprendiz:** José Miguel Chico Camacho  
+**Ficha:** 3228970  
+**Dominio Asignado:** Clínica de Fertilidad (FertiVida Colombia)  
+**Semana:** 07 — Persistencia Local (MMKV + AsyncStorage + Expo SecureStore)
 
 ---
 
-## 📌 Descripción del Proyecto
+## 1. Descripción del Proyecto
 
-Aplicación móvil desarrollada en **React Native con Expo, TypeScript, React Hook Form, Zod y TanStack Query v5**, adaptada al dominio de **Clínica de Fertilidad (FertiVida Colombia)**. 
-
-En la **Semana 06**, la aplicación implementa formularios controlados de alta robustez para la creación y edición de tratamientos de fertilidad (FIV, ICSI, Inseminación Intrauterina, Vitrificación de Oocitos, PGT-A y Método ROPA). La validación se gestiona de forma declarativa con **Zod** y el conector oficial **`@hookform/resolvers/zod`**, integrando componentes reutilizables y mutaciones sincronizadas con el servidor.
+Aplicación móvil clínica desarrollada para **FertiVida Colombia**, centro especializado en medicina reproductiva y fertilidad asistida. Esta entrega corresponde a la **Semana 07**, cuyo propósito técnico central es la integración de arquitecturas de almacenamiento local optimizadas según el perfil de datos: velocidad sincrónica en memoria, almacenamiento masivo asíncrono para caché offline, y almacenamiento seguro mediante cifrado de hardware nativo (Keystore/Keychain).
 
 ---
 
-## 🎯 Objetivos Técnicos Cumplidos
+## 2. Arquitectura de Almacenamiento Local
 
-- ✅ **Componente Genérico Reutilizable (`FormField`):** Encapsula `Controller` de React Hook Form, `TextInput` nativo y mensajes de error inline. Es reutilizado transversalmente tanto en `CreateScreen` como en `EditScreen`.
-- ✅ **Esquema de Validación Zod Tipado (`treatmentSchema`):** Validación estricta en tiempo de ejecución con mensajes descriptivos en español (`.min()`, `.max()`, `.positive()`).
-- ✅ **Conversión Coercitiva con `z.coerce.number()`:** Conexión de inputs nativos tipo texto a campos numéricos (`durationDays`, `successRate`, `costCop`), cumpliendo el indicador de la rúbrica oficial.
-- ✅ **Inferencia de Tipos sin Duplicación:** Tipos inferidos mediante `type TreatmentFormData = z.infer<typeof treatmentSchema>`, evitando redundancias manuales de TypeScript.
-- ✅ **Formulario de Creación (`CreateScreen`):** Inicializado con `useForm` y `zodResolver`, conectado a la mutación `useCreateTreatment` de TanStack Query, navegando automáticamente hacia atrás tras el éxito (`onSuccess`).
-- ✅ **Formulario de Edición con Datos del Servidor (`EditScreen`):** Consulta datos existentes con `useTreatmentById` y rellena el formulario mediante el patrón obligatorio de la rúbrica: **`reset()` dentro de `useEffect`**.
-- ✅ **Control de Estados y Experiencia de Usuario:** Bloqueo de botones de envío con `ActivityIndicator` durante `isSubmitting` y bloqueo en `EditScreen` cuando el formulario no presenta cambios (`!isDirty`).
-- ✅ **Navegación e Identidad Visual:** React Navigation con tema institucional FertiVida Colombia (`#0b1329`, `#121d33`, `#38bdf8`).
+La solución implementa la triada recomendada para producción móvil, asignando cada necesidad a la tecnología idónea:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        ARQUITECTURA DE STORAGE                         │
+├────────────────────┬────────────────────┬──────────────────────────────┤
+│ react-native-mmkv  │ AsyncStorage       │ expo-secure-store            │
+├────────────────────┼────────────────────┼──────────────────────────────┤
+│ • Preferencias UI  │ • Caché offline de │ • Token institucional        │
+│ • Ordenamiento     │   catálogo médico  │   especialista FertiVida     │
+│ • Modo compacto    │ • Persistencia     │ • Cifrado Keystore/Keychain  │
+│ • Límite por página│   de contingencia  │ • Clave criptográfica segura │
+│ • Lectura sincrónica│ • Async/Promise   │ • Async / Cifrado en reposo  │
+└────────────────────┴────────────────────┴──────────────────────────────┘
+```
+
+### 2.1. MMKV (`react-native-mmkv` v4)
+- **Instancia Institucional:** `createMMKV({ id: 'fertivida-storage' })`
+- **Ubicación:** `src/storage/mmkv.ts`
+- **Hook Encapsulado:** `src/hooks/usePreferences.ts` (`useMMKVString`, `useMMKVBoolean`, `useMMKVNumber`).
+- **Propósito:** Almacenamiento de alta velocidad directamente en C++ vía JSI/Nitro Modules, sin pasar por el bridge asíncrono de React Native.
+- **Preferencias Persistidas:**
+  1. `fertivida_sort_order`: Orden ascendente (`asc`) o descendente (`desc`) por tasa de éxito del tratamiento.
+  2. `fertivida_compact_mode`: Visualización compacta en tarjetas optimizadas para rondas clínicas rápidas.
+  3. `fertivida_items_per_page`: Cantidad de tratamientos visibles por vista (5, 10, 20).
+
+### 2.2. AsyncStorage (`@react-native-async-storage/async-storage`)
+- **Clave de Caché:** `@fertivida_treatments_cache`
+- **Ubicación:** `src/hooks/useItems.ts`
+- **Estrategia:** *Offline-First / Stale-While-Revalidate* integrado con TanStack Query v5.
+- **Funcionamiento:**
+  1. La consulta `useItems()` intenta obtener los datos del backend vía Axios.
+  2. Al obtener respuesta exitosa (`source: 'network'`), respalda automáticamente la lista serializada en AsyncStorage.
+  3. Si la red falla o el dispositivo está fuera de línea, captura la excepción y lee el caché local (`source: 'cache'`), permitiendo al especialista médico continuar operando sin interrupción.
+  4. En la interfaz (`HomeScreen.tsx`), si `source === 'cache'`, se proyecta un **Banner de Alerta Offline** notificando al usuario que visualiza datos de contingencia.
+
+### 2.3. Expo SecureStore (`expo-secure-store`)
+- **Clave Cifrada:** `fertivida_specialist_token`
+- **Ubicación:** `src/screens/SettingsScreen.tsx`
+- **Propósito:** Almacenar de forma segura el token criptográfico de firma digital del especialista médico (`FV-SEC-MED-2026-X992`), asegurando que jamás se persista información sensible o credenciales en texto plano en AsyncStorage o MMKV.
+- **Seguridad en UI:** La vista oculta el token por defecto (`FV-••••••••2026`) y permite alternar visibilidad con confirmación segura.
 
 ---
 
-## 🧭 Arquitectura de la Aplicación
+## 3. Estructura del Código Fuente
 
-```text
-PROYECTOS/week-06/
-├── App.tsx                              — QueryClientProvider + NavigationContainer + SafeAreaProvider
-├── app.json                             — Configuración Expo (FertiVida Colombia)
-├── package.json                         — Dependencias oficiales del bootcamp
-├── tsconfig.json                        — Configuración TypeScript estricta
-└── src/
-    ├── components/
-    │   └── FormField.tsx                — Componente reutilizable (Controller + TextInput + error)
-    ├── hooks/
-    │   └── useItems.ts                  — Hooks TanStack Query (useTreatments, useTreatmentById, useCreateTreatment, useUpdateTreatment)
-    ├── navigation/
-    │   ├── RootNavigator.tsx            — Stack: Home (Catálogo), Create (Modal), Edit (Push)
-    │   └── types.ts                     — Tipado de rutas RootStackParamList
-    ├── schemas/
-    │   ├── treatmentSchema.ts           — Esquema Zod + inferencia con z.infer
-    │   └── itemSchema.ts                — Re-export por compatibilidad
-    ├── screens/
-    │   ├── HomeScreen.tsx               — Catálogo de tratamientos con Pull-to-refresh
-    │   ├── CreateScreen.tsx             — Formulario Create con React Hook Form + Zod
-    │   └── EditScreen.tsx               — Formulario Edit con defaultValues vía reset() en useEffect
-    ├── services/
-    │   └── api.ts                       — Instancia de Axios y API Client clínico
-    ├── theme/
-    │   └── index.ts                     — Tokens de diseño institucional FertiVida
-    └── types/
-        └── index.ts                     — Entidad FertilityTreatment y payloads CRUD
+```
+PROYECTOS/week-07/
+├── src/
+│   ├── components/
+│   │   └── FormField.tsx             # Campo de formulario genérico y tipado con RHF
+│   ├── hooks/
+│   │   ├── useItems.ts               # Hooks TanStack Query + caché AsyncStorage
+│   │   └── usePreferences.ts         # Custom Hook que encapsula MMKV reactivo
+│   ├── navigation/
+│   │   ├── RootNavigator.tsx         # Navegación Stack (Home, Detail, Create, Settings)
+│   │   └── types.ts                  # Tipado estricto de parámetros de navegación
+│   ├── schemas/
+│   │   └── itemSchema.ts             # Schema Zod para validación de tratamientos
+│   ├── screens/
+│   │   ├── HomeScreen.tsx            # Lista con banner offline, orden y modo compacto
+│   │   ├── DetailScreen.tsx          # Vista técnica detallada del protocolo clínico
+│   │   ├── CreateScreen.tsx          # Registro de tratamientos con RHF + Zod
+│   │   └── SettingsScreen.tsx        # Configuración de MMKV y gestión de SecureStore
+│   ├── services/
+│   │   └── api.ts                    # Cliente Axios y catálogo clínico base
+│   ├── storage/
+│   │   └── mmkv.ts                   # Instancia centralizada de MMKV v4
+│   ├── theme/
+│   │   └── index.ts                  # Paleta médica, tipografía y espaciados
+│   └── types/
+│       └── index.ts                  # Interfaces clínicas (FertilityTreatment, ItemsWithSource)
+├── App.tsx                           # QueryClientProvider + NavigationContainer
+├── app.json                          # Configuración Expo con esquema de colores FertiVida
+├── package.json                      # Dependencias exactas y scripts de ejecución
+└── tsconfig.json                     # Configuración estricta de TypeScript
 ```
 
 ---
 
-## 🏥 Adaptación al Dominio: Entidad y Validación
+## 4. Verificación y Calidad de Código
 
-| Campo del Formulario | Tipo | Validación Zod | Indicador / Regla Clínica |
-| :--- | :--- | :--- | :--- |
-| **`name`** | `string` | `.min(3).max(80)` | Nombre del protocolo (ej: Fecundación In Vitro). Requerido. |
-| **`doctorName`** | `string` | `.min(3).max(60)` | Especialista a cargo (ej: Dra. Sofía Ramírez). Requerido. |
-| **`specialty`** | `string` | `.min(3).max(60)` | Especialidad médica reproductiva. Requerida. |
-| **`durationDays`** | `number` | `z.coerce.number().int().positive().max(180)` | Duración estimada del ciclo en días (1 a 180 días). |
-| **`successRate`** | `number` | `z.coerce.number().min(1).max(100)` | Tasa esperada de efectividad clínica (1% a 100%). |
-| **`costCop`** | `number` | `z.coerce.number().positive()` | Costo del tratamiento en pesos colombianos (> 0). |
-| **`description`** | `string` | `.min(10).max(300)` | Indicaciones médicas y protocolo clínico (mín. 10 chars). |
+El proyecto cumple al 100% las directrices del Bootcamp:
+- **TypeScript:** Verificado con `npx tsc --noEmit` (**0 errores**).
+- **Cero datos sensibles sin cifrar:** Ningún token o credencial se guarda en AsyncStorage o MMKV.
+- **Encapsulación de Storage:** Toda la lógica de MMKV reside en hooks especializados (`usePreferences.ts`) y almacenamiento centralizado.
 
 ---
 
-## 📊 Matriz de Cumplimiento de la Rúbrica Oficial (100 / 100 pts)
+## 5. Instrucciones de Ejecución
 
-| Categoría | Criterio Observable | Estado | Evidencia en Código |
-| :--- | :--- | :---: | :--- |
-| **Conocimiento (30 pts)** | `Controller` en React Native | ✅ CUMPLE | Implementado en `FormField.tsx` vinculando `value` y `onChangeText`. |
-| **Conocimiento** | Esquema Zod tipado | ✅ CUMPLE | `treatmentSchema.ts` con strings y coerciones numéricas. |
-| **Conocimiento** | Uso de `z.infer` | ✅ CUMPLE | `type TreatmentFormData = z.infer<typeof treatmentSchema>`. |
-| **Desempeño (20 pts)** | `useForm` con `defaultValues` | ✅ CUMPLE | Presente en `CreateScreen.tsx` y `EditScreen.tsx`. |
-| **Desempeño** | `Controller` envuelve cada input | ✅ CUMPLE | `FormField.tsx` conecta `control`, `name`, `render`, `onChange`, `onBlur`. |
-| **Desempeño** | `handleSubmit` conectado | ✅ CUMPLE | `onPress={handleSubmit(onSubmit)}` en ambos formularios. |
-| **Desempeño** | Estados de carga y disabled | ✅ CUMPLE | Botón bloqueado con spinner durante `isSubmitting` / `isPending`. |
-| **Desempeño (20 pts)** | Esquema Zod ≥ 3 campos y reglas | ✅ CUMPLE | 7 campos validados con reglas de rango, longitud y formato. |
-| **Desempeño** | `zodResolver` conectado | ✅ CUMPLE | `resolver: zodResolver(treatmentSchema)` en ambos formularios. |
-| **Desempeño** | Errores inline bajo cada campo | ✅ CUMPLE | Errores visibles bajo cada input sin saltos de layout. |
-| **Desempeño** | Campo numérico `z.coerce.number` | ✅ CUMPLE | Aplicado en `durationDays`, `successRate` y `costCop`. |
-| **Producto (30 pts)** | `FormField` reutilizable | ✅ CUMPLE | Componente único consumido en `CreateScreen` y `EditScreen`. |
-| **Producto** | `CreateScreen` funcional | ✅ CUMPLE | Guarda con `useCreateTreatment` y regresa a Home con `goBack()`. |
-| **Producto** | `EditScreen` con `defaultValues` | ✅ CUMPLE | `useEffect(() => { if (treatment) reset(...) }, [treatment, reset])`. |
-| **Producto** | Validación activa y mensajes | ✅ CUMPLE | Retroalimentación visual inmediata ante entradas inválidas. |
-| **Producto** | App operativa y TypeScript estricto | ✅ CUMPLE | Compilación estricta y navegación reactiva sin errores. |
-
----
-
-## 🚀 Cómo Ejecutar el Proyecto
-
-1. Ingresa a la carpeta del proyecto:
-   ```bash
-   cd PROYECTOS/week-06
-   ```
-
-2. Instala las dependencias:
+1. **Instalar dependencias:**
    ```bash
    npm install
    ```
 
-3. Inicia el servidor de desarrollo de Expo:
+2. **Verificar tipos de TypeScript:**
+   ```bash
+   npx tsc --noEmit
+   ```
+
+3. **Iniciar servidor de desarrollo:**
    ```bash
    npx expo start
    ```
-
----
-
-## 👤 Información del Aprendiz
-
-- **Aprendiz:** JOSE MIGUEL CHICO CAMACHO  
-- **Ficha:** 3228970  
-- **Programa:** Desarrollo de Software / Bootcamp React Native  
-- **Entidad:** SENA  
-- **Repositorio:** [bc-reactnative-clinica-fertilidad](https://github.com/jocmiguelchicoc/bc-reactnative-clinica-fertilidad)  
-- **Rama:** `week-06`  

@@ -1,27 +1,25 @@
 {
   "expo": {
-    "name": "FertiVida - Formularios y Zod",
-    "slug": "bc-reactnative-clinica-fertilidad-semana06",
+    "name": "FertiVida - Persistencia Local",
+    "slug": "bc-reactnative-clinica-fertilidad-semana07",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#0b1329"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.jocmiguelchicoc.clinicafertilidad.week06"
+      "bundleIdentifier": "com.jocmiguelchicoc.clinicafertilidad.week07"
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0b1329"
       },
-      "package": "com.jocmiguelchicoc.clinicafertilidad.week06"
-    }
+      "package": "com.jocmiguelchicoc.clinicafertilidad.week07"
+    },
+    "newArchEnabled": true
   }
 }

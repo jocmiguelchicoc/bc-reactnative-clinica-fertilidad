@@ -1,13 +1,12 @@
 // src/services/api.ts
-// Instancia de Axios y API Client para FertiVida Colombia.
-// Conecta con el servicio REST de práctica (JSONPlaceholder) transformando datos hacia el dominio clínico.
+// Instancia de Axios y API Client para FertiVida Colombia — Semana 07.
 
 import axios from 'axios';
-import type { FertilityTreatment, CreateTreatmentPayload, UpdateTreatmentPayload, TreatmentStatus } from '../types';
+import type { FertilityTreatment, TreatmentStatus } from '../types';
 
-export const apiClient = axios.create({
+export const api = axios.create({
   baseURL: 'https://jsonplaceholder.typicode.com',
-  timeout: 10000,
+  timeout: 8000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -21,7 +20,6 @@ interface JsonPlaceholderPost {
   body: string;
 }
 
-// Catálogo clínico de tratamientos de referencia FertiVida
 const FERTILITY_CATALOG: Array<{
   name: string;
   doctorName: string;
@@ -39,7 +37,7 @@ const FERTILITY_CATALOG: Array<{
     durationDays: 28,
     successRate: 72,
     costCop: 14500000,
-    description: 'Protocolo de alta complejidad con estimulación controlada, aspiración folicular y microinyección intracitoplasmática.',
+    description: 'Protocolo de alta complejidad con estimulación ovárica controlada y microinyección intracitoplasmática.',
     status: 'avanzado',
   },
   {
@@ -49,7 +47,7 @@ const FERTILITY_CATALOG: Array<{
     durationDays: 14,
     successRate: 34,
     costCop: 2800000,
-    description: 'Capacitación espermática en laboratorio y depósito intrauterino sincronizado con ovulación.',
+    description: 'Capacitación espermática en laboratorio y depósito intrauterino sincrónico con ciclo ovulatorio.',
     status: 'disponible',
   },
   {
@@ -59,7 +57,7 @@ const FERTILITY_CATALOG: Array<{
     durationDays: 15,
     successRate: 94,
     costCop: 9200000,
-    description: 'Congelación ultrarrápida a -196 °C en nitrógeno líquido para preservación de la fertilidad futura.',
+    description: 'Congelación celular ultrarrápida a -196 °C para preservar el potencial reproductivo.',
     status: 'especializado',
   },
   {
@@ -69,7 +67,7 @@ const FERTILITY_CATALOG: Array<{
     durationDays: 32,
     successRate: 88,
     costCop: 18500000,
-    description: 'Biopsia de trofoectodermo en blastocisto día 5 para secuenciación cromosómica completa.',
+    description: 'Biopsia embrionaria en blastocisto día 5 para secuenciación de anomalías cromosómicas.',
     status: 'avanzado',
   },
   {
@@ -79,7 +77,7 @@ const FERTILITY_CATALOG: Array<{
     durationDays: 30,
     successRate: 76,
     costCop: 15800000,
-    description: 'Tratamiento para parejas femeninas: una paciente aporta los ovocitos y la otra gesta el embrión.',
+    description: 'Procedimiento coordinado para parejas femeninas donde una paciente aporta óvulos y la otra gesta.',
     status: 'avanzado',
   },
   {
@@ -89,101 +87,96 @@ const FERTILITY_CATALOG: Array<{
     durationDays: 12,
     successRate: 46,
     costCop: 10400000,
-    description: 'Maduración celular en medio de cultivo para pacientes con riesgo de síndrome de hiperestimulación.',
+    description: 'Cultivo especializado de óvulos inmaduros sin hiperestimulación hormonal.',
     status: 'especializado',
   },
 ];
 
-/**
- * Consulta la lista de tratamientos de fertilidad (GET /posts)
- */
-export async function getTreatments(): Promise<FertilityTreatment[]> {
-  const response = await apiClient.get<JsonPlaceholderPost[]>('/posts?_limit=8');
+export async function fetchItems(limit = 15): Promise<FertilityTreatment[]> {
+  const { data } = await api.get<JsonPlaceholderPost[]>('/posts', {
+    params: { _limit: limit },
+  });
 
-  return response.data.map((post, index) => {
-    const defaultData = FERTILITY_CATALOG[index % FERTILITY_CATALOG.length];
+  return data.map((post, index) => {
+    const catalog = FERTILITY_CATALOG[index % FERTILITY_CATALOG.length];
     return {
       id: post.id,
-      name: defaultData.name,
-      doctorName: defaultData.doctorName,
-      specialty: defaultData.specialty,
-      durationDays: defaultData.durationDays,
-      successRate: defaultData.successRate,
-      costCop: defaultData.costCop,
-      description: post.body ? `${defaultData.description}` : defaultData.description,
-      status: defaultData.status,
+      name: catalog.name,
+      title: catalog.name,
+      body: post.body ? `${catalog.description}` : catalog.description,
+      description: catalog.description,
+      doctorName: catalog.doctorName,
+      specialty: catalog.specialty,
+      durationDays: catalog.durationDays,
+      successRate: catalog.successRate,
+      costCop: catalog.costCop,
+      userId: 1,
+      status: catalog.status,
     };
   });
 }
 
-/**
- * Obtiene un tratamiento individual por su ID para rellenar EditScreen (GET /posts/:id)
- */
-export async function getTreatmentById(id: number | string): Promise<FertilityTreatment> {
+export async function fetchItemById(id: number | string): Promise<FertilityTreatment> {
   const numericId = Number(id) || 1;
   const safeId = numericId > 0 && numericId <= 100 ? numericId : 1;
-  const response = await apiClient.get<JsonPlaceholderPost>(`/posts/${safeId}`);
-  const post = response.data;
-  const index = (post.id - 1) % FERTILITY_CATALOG.length;
-  const defaultData = FERTILITY_CATALOG[index >= 0 ? index : 0];
+  const { data: post } = await api.get<JsonPlaceholderPost>(`/posts/${safeId}`);
+  const catalog = FERTILITY_CATALOG[(post.id - 1) % FERTILITY_CATALOG.length];
 
   return {
     id: post.id,
-    name: defaultData.name,
-    doctorName: defaultData.doctorName,
-    specialty: defaultData.specialty,
-    durationDays: defaultData.durationDays,
-    successRate: defaultData.successRate,
-    costCop: defaultData.costCop,
-    description: post.body ? `${defaultData.description}` : defaultData.description,
-    status: defaultData.status,
+    name: catalog.name,
+    title: catalog.name,
+    body: post.body ? `${catalog.description}` : catalog.description,
+    description: catalog.description,
+    doctorName: catalog.doctorName,
+    specialty: catalog.specialty,
+    durationDays: catalog.durationDays,
+    successRate: catalog.successRate,
+    costCop: catalog.costCop,
+    userId: 1,
+    status: catalog.status,
   };
 }
 
-/**
- * Registra un nuevo tratamiento de fertilidad (POST /posts)
- */
-export async function createTreatment(payload: CreateTreatmentPayload): Promise<FertilityTreatment> {
-  const response = await apiClient.post<JsonPlaceholderPost>('/posts', {
-    title: payload.name,
-    body: payload.description,
+export async function createItem(
+  payload: Omit<FertilityTreatment, 'id'>
+): Promise<FertilityTreatment> {
+  const { data } = await api.post<JsonPlaceholderPost>('/posts', {
+    title: payload.name || payload.title,
+    body: payload.description || payload.body,
     userId: 1,
   });
 
   return {
-    id: response.data.id || Math.floor(Math.random() * 800 + 100),
-    name: payload.name,
-    doctorName: payload.doctorName,
-    specialty: payload.specialty,
-    durationDays: payload.durationDays,
-    successRate: payload.successRate,
-    costCop: payload.costCop,
-    description: payload.description,
-    status: payload.status || 'especializado',
+    ...payload,
+    id: data.id || Math.floor(Math.random() * 800 + 100),
   };
 }
 
-/**
- * Actualiza un tratamiento existente (PUT /posts/:id)
- */
-export async function updateTreatment(payload: UpdateTreatmentPayload): Promise<FertilityTreatment> {
-  const safeId = payload.id <= 100 ? payload.id : 1;
-  await apiClient.put<JsonPlaceholderPost>(`/posts/${safeId}`, {
+export async function updateItem(
+  id: number | string,
+  payload: Partial<Omit<FertilityTreatment, 'id'>>
+): Promise<FertilityTreatment> {
+  const safeId = Number(id) <= 100 ? Number(id) : 1;
+  await api.put<JsonPlaceholderPost>(`/posts/${safeId}`, {
     id: safeId,
-    title: payload.name,
-    body: payload.description,
+    title: payload.name || payload.title,
+    body: payload.description || payload.body,
     userId: 1,
   });
 
   return {
-    id: payload.id,
-    name: payload.name,
-    doctorName: payload.doctorName,
-    specialty: payload.specialty,
-    durationDays: payload.durationDays,
-    successRate: payload.successRate,
-    costCop: payload.costCop,
-    description: payload.description,
-    status: payload.status,
+    id: Number(id),
+    name: payload.name ?? 'Tratamiento Actualizado',
+    title: payload.title ?? payload.name ?? 'Tratamiento Actualizado',
+    body: payload.body ?? payload.description ?? '',
+    description: payload.description ?? '',
+    doctorName: payload.doctorName ?? 'Especialista FertiVida',
+    specialty: payload.specialty ?? 'Reproducción Asistida',
+    durationDays: payload.durationDays ?? 15,
+    successRate: payload.successRate ?? 70,
+    costCop: payload.costCop ?? 10000000,
+    userId: 1,
+    status: payload.status ?? 'especializado',
   };
 }

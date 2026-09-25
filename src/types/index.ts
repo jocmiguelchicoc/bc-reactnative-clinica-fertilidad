@@ -1,24 +1,28 @@
 // src/types/index.ts
-// Tipos de datos del dominio clínico — FertiVida Colombia
+// Tipos globales del dominio clínico — FertiVida Colombia
 
 export type TreatmentStatus = 'disponible' | 'especializado' | 'avanzado';
 
 export interface FertilityTreatment {
   id: number;
   name: string;
+  title: string; // Compatibilidad con vistas de listas
+  body: string;  // Compatibilidad con vistas de listas
+  description: string;
   doctorName: string;
   specialty: string;
   durationDays: number;
   successRate: number;
   costCop: number;
-  description: string;
+  userId: number;
   status: TreatmentStatus;
 }
 
-export type CreateTreatmentPayload = Omit<FertilityTreatment, 'id'>;
-export type UpdateTreatmentPayload = FertilityTreatment;
-
-// Alias de compatibilidad con el starter
+// Tipo representativo del ítem del dominio
 export type Item = FertilityTreatment;
-export type CreateItemPayload = CreateTreatmentPayload;
-export type UpdateItemPayload = UpdateTreatmentPayload;
+
+// Tipo para el estado offline de la lista con discriminante de fuente
+export interface ItemsWithSource {
+  items: FertilityTreatment[];
+  source: 'network' | 'cache';
+}

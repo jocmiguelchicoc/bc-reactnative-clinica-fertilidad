@@ -1,7 +1,7 @@
 // src/screens/CreateScreen.tsx
 // Formulario de Registro de Nuevo Tratamiento — FertiVida Colombia
 // Implementado con React Hook Form, validación Zod tipada, FormField reutilizable
-// y mutación con TanStack Query v5.
+// y mutación con TanStack Query v5 + invalidación de caché.
 
 import React from 'react';
 import {
@@ -22,22 +22,21 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 import { FormField } from '../components/FormField';
-import { treatmentSchema, type TreatmentFormData, type TreatmentFormInput } from '../schemas/treatmentSchema';
-import { useCreateTreatment } from '../hooks/useItems';
+import { itemSchema, type ItemFormData, type ItemFormInput } from '../schemas/itemSchema';
+import { useCreateItem } from '../hooks/useItems';
 
 type CreateNavProp = NativeStackNavigationProp<RootStackParamList, 'Create'>;
 
 export function CreateScreen(): React.JSX.Element {
   const navigation = useNavigation<CreateNavProp>();
-  const { mutate: createTreatment, isPending } = useCreateTreatment();
+  const { mutate: createTreatment, isPending } = useCreateItem();
 
-  // Inicialización de useForm con zodResolver y tipos inferidos
   const {
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<TreatmentFormInput, any, TreatmentFormData>({
-    resolver: zodResolver(treatmentSchema),
+  } = useForm<ItemFormInput, any, ItemFormData>({
+    resolver: zodResolver(itemSchema),
     defaultValues: {
       name: '',
       doctorName: '',
@@ -53,17 +52,19 @@ export function CreateScreen(): React.JSX.Element {
   const isWorking = isSubmitting || isPending;
   const canSubmit = !isWorking;
 
-  // Envío del formulario validado por Zod al servidor
-  function onSubmit(data: TreatmentFormData): void {
+  function onSubmit(data: ItemFormData): void {
     createTreatment(
       {
         name: data.name.trim(),
+        title: data.name.trim(),
+        body: data.description.trim(),
         doctorName: data.doctorName.trim(),
         specialty: data.specialty.trim(),
         durationDays: data.durationDays,
         successRate: data.successRate,
         costCop: data.costCop,
         description: data.description.trim(),
+        userId: 1,
         status: data.successRate >= 70 ? 'avanzado' : 'especializado',
       },
       {
@@ -201,10 +202,6 @@ export function CreateScreen(): React.JSX.Element {
   );
 }
 
-// ──────────────────────────────────────────────
-// ESTILOS
-// ──────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -227,7 +224,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   bannerTitle: {
-    ...TYPOGRAPHY.h3,
+    ...TYPOGRAPHY.subtitle,
     color: COLORS.accent,
   },
   bannerSubtitle: {
